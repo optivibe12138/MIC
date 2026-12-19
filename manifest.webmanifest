@@ -1,0 +1,17 @@
+﻿{
+  "name": "OPTIVIBE",
+  "short_name": "OPTIVIBE",
+  "description": "让每一次点击、每一次使用，都是最好的体验",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5efe5",
+  "theme_color": "#c27652",
+  "icons": [
+    {
+      "src": "optivibe-mark.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

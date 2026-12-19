@@ -1,0 +1,479 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN" data-theme="clay">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#c27652" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="OPTIVIBE" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="optivibe-mark.png" />
+  <link rel="icon" type="image/png" href="optivibe-mark.png" />
+  <title>OPTIVIBE</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 电脑浏览时的背景品牌标签（手机全屏时自动隐藏） -->
+  <div class="studio-backdrop-badge" aria-hidden="true">
+    <span class="sb-dot"></span>
+    <span>OPTIVIBE STUDIO · 手机端实时预览</span>
+    <button type="button" class="sb-expand-btn" id="btn-frame-toggle" title="切换手机框预览 / 铺满屏幕">铺满</button>
+  </div>
+
+  <!-- 手机应用主框架（iOS / Android 通用安全区适配） -->
+  <div class="phone-stage" id="phone-stage">
+    <div class="phone-app" id="phone-app">
+      <!-- 顶部轻应用栏 -->
+      <header class="app-topbar">
+        <button type="button" class="brand-chip" id="btn-show-cover" title="查看封面">
+          <img class="brand-mark-img" src="optivibe-mark.png" alt="OPTIVIBE" />
+          <span class="brand-copy">
+            <small id="header-date">--</small>
+          </span>
+        </button>
+
+        <div class="topbar-actions">
+          <button type="button" class="top-icon-btn" id="btn-sound" title="开关点击音效" aria-label="开关点击音效">♪</button>
+          <button type="button" class="top-icon-btn" id="btn-theme" title="切换暖陶米白 / 陶土夜灯" aria-label="切换主题">
+            <span id="theme-ico">☾</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 可滚动视图容器 -->
+      <main class="app-views" id="app-views">
+        <!-- ============== TAB 1: 营地（极简总览入口） ============== -->
+        <section class="view active" id="view-home" data-tab="home">
+          <!-- 轻盈像素场景 + 一句问候 -->
+          <div class="px-card hero-card">
+            <div class="camp-bg" id="camp-bg"></div>
+            <div class="hero-dialogue">
+              <div class="avatar-slot" id="camp-avatar"></div>
+              <div class="dialogue-bubble">
+                <div class="dialogue-top">
+                  <strong id="speech-speaker">今日絮语</strong>
+                  <span class="streak-chip" id="header-streak">连续 0 天</span>
+                </div>
+                <p id="speech-text">晚上好，先照顾好自己～</p>
+              </div>
+            </div>
+            <div class="mood-strip">
+              <span class="mood-lbl">此刻心情</span>
+              <div class="mood-row" id="mood-btns">
+                <button type="button" class="mood-btn" data-mood="smile" aria-label="元气满满"></button>
+                <button type="button" class="mood-btn" data-mood="calm" aria-label="平静舒服"></button>
+                <button type="button" class="mood-btn" data-mood="tired" aria-label="有点累了"></button>
+                <button type="button" class="mood-btn" data-mood="lazy" aria-label="想摸会儿鱼"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 精简 2x2 入口卡（点任意一张直达详情页） -->
+          <div class="hud-grid">
+            <button type="button" class="px-card hud-tile" id="card-profile">
+              <div class="tile-head">
+                <span class="tile-lbl"><span class="ico-sm" data-ico="heart"></span>角色</span>
+                <span class="lv-tag" id="profile-lv">Lv.--</span>
+              </div>
+              <div class="tile-val" id="profile-weight">-- kg</div>
+              <div class="px-bar exp"><div class="px-bar-fill" id="birthday-bar-fill"></div></div>
+              <div class="tile-foot" id="profile-sub">-- cm · 匀称</div>
+            </button>
+
+            <button type="button" class="px-card hud-tile" id="tile-assets">
+              <div class="tile-head">
+                <span class="tile-lbl"><span class="ico-sm" data-ico="coin"></span>行囊</span>
+                <span class="delta-chip neutral" id="asset-delta-pill">--</span>
+              </div>
+              <div class="tile-val gold-txt" id="asset-net-value">0 G</div>
+              <div class="tile-foot" id="asset-summary-foot">持有 0 G</div>
+            </button>
+
+            <button type="button" class="px-card hud-tile" id="tile-radar">
+              <div class="tile-head">
+                <span class="tile-lbl"><span class="ico-sm" data-ico="clock"></span>关卡</span>
+                <span class="badge-tag warn" id="radar-count-badge">0 急</span>
+              </div>
+              <div class="tile-val" id="next-deadline-days">清闲</div>
+              <div class="tile-foot line-clamp-1" id="next-deadline-title">暂无急事</div>
+            </button>
+
+            <button type="button" class="px-card hud-tile" id="tile-quests">
+              <div class="tile-head">
+                <span class="tile-lbl"><span class="ico-sm" data-ico="sword"></span>修炼</span>
+                <span class="badge-tag ok" id="progress-tier-hint">进行中</span>
+              </div>
+              <div class="tile-val" id="progress-ratio">0 / 0</div>
+              <div class="px-bar hp"><div class="px-bar-fill" id="progress-bar-fill"></div></div>
+              <div class="tile-foot" id="progress-foot">总进度 0%</div>
+            </button>
+          </div>
+
+          <!-- 极简主行动 -->
+          <div class="quick-actions">
+            <button type="button" class="px-btn px-btn-clay" id="btn-snapshot-home">
+              <span class="btn-ico" data-ico="fire"></span>
+              <span>营火存档</span>
+            </button>
+            <button type="button" class="px-btn px-btn-cream" id="btn-ai-home">
+              <span class="btn-ico" data-ico="spark"></span>
+              <span>AI 军师</span>
+            </button>
+          </div>
+          <p class="home-quiet-note">点击任意卡片或底部导航，进入具体页面</p>
+        </section>
+
+        <!-- ============== TAB 2: 任务（委托 + 告示板） ============== -->
+        <section class="view" id="view-quests" data-tab="quests" hidden>
+          <div class="view-head">
+            <div>
+              <h1 class="view-title">委托与告示板</h1>
+              <p class="view-sub">点方框领赏完成，每一次点击都作数</p>
+            </div>
+            <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-add-quest">+ 接委托</button>
+          </div>
+
+          <div class="px-seg full" id="quests-subtab">
+            <button type="button" class="active" data-sub="board">告示板</button>
+            <button type="button" data-sub="list">委托栏</button>
+          </div>
+
+          <div id="subpanel-board">
+            <div class="chip-row" id="radar-filter">
+              <button type="button" class="chip active" data-range="14">14 天内</button>
+              <button type="button" class="chip" data-range="30">30 天内</button>
+              <button type="button" class="chip" data-range="all">全部节点</button>
+            </div>
+            <div class="notice-list" id="radar-list"></div>
+          </div>
+
+          <div id="subpanel-list" hidden>
+            <div class="chip-row" id="quest-filter">
+              <button type="button" class="chip active" data-tier="all">全部</button>
+              <button type="button" class="chip" data-tier="main">主线</button>
+              <button type="button" class="chip" data-tier="side">支线</button>
+              <button type="button" class="chip" data-tier="daily">日常</button>
+            </div>
+            <div class="quest-list" id="quest-list"></div>
+          </div>
+        </section>
+
+        <!-- ============== TAB 3: 行囊（资产） ============== -->
+        <section class="view" id="view-assets" data-tab="assets" hidden>
+          <div class="view-head">
+            <div>
+              <h1 class="view-title">我的金币袋</h1>
+              <p class="view-sub">把现实资产看得明明白白</p>
+            </div>
+            <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-add-asset">+ 添一项</button>
+          </div>
+
+          <div class="px-card asset-hero">
+            <div class="tile-head">
+              <span class="tile-lbl">当前净持有</span>
+              <span class="delta-chip neutral" id="asset-hero-delta">--</span>
+            </div>
+            <div class="asset-hero-val" id="asset-hero-net">0 G</div>
+            <div class="asset-hero-sub" id="asset-hero-sub">持有 0 G · 待还 0 G</div>
+            <div class="px-stack-bar" id="asset-bar"></div>
+            <div class="legend-row">
+              <span><i class="sq cash"></i>随身现金</span>
+              <span><i class="sq invest"></i>长期宝库</span>
+              <span><i class="sq other"></i>其他</span>
+              <span><i class="sq debt"></i>账单</span>
+            </div>
+          </div>
+
+          <div class="asset-list" id="asset-list"></div>
+        </section>
+
+        <!-- ============== TAB 4: 日记（每日变化 + 存档） ============== -->
+        <section class="view" id="view-diary" data-tab="diary" hidden>
+          <div class="view-head">
+            <div>
+              <h1 class="view-title">旅途日记</h1>
+              <p class="view-sub">记录每天的变化，回头看特别有意思</p>
+            </div>
+          </div>
+
+          <div class="px-card checkin-card">
+            <div class="checkin-top">
+              <strong id="diary-checkin-title">给今天留个脚印</strong>
+              <span class="streak-chip" id="diary-streak">连续 0 天</span>
+            </div>
+            <div class="note-row">
+              <input type="text" id="note-input" placeholder="今天顺手记一句（可选）..." />
+              <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-save-note">记下</button>
+            </div>
+            <button type="button" class="px-btn px-btn-clay full-btn" id="btn-snapshot">
+              <span class="btn-ico" data-ico="fire"></span>
+              <span>今日营火存档（自动算变化）</span>
+            </button>
+          </div>
+
+          <div class="diary-list" id="changelog-list"></div>
+        </section>
+
+        <!-- ============== TAB 5: 模块（装备槽 + AI 军师） ============== -->
+        <section class="view" id="view-modules" data-tab="modules" hidden>
+          <div class="view-head">
+            <div>
+              <h1 class="view-title">装备模块与工具</h1>
+              <p class="view-sub">用 AI 做的新板块都插在这里</p>
+            </div>
+            <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-add-module">+ 装新模块</button>
+          </div>
+
+          <!-- 突出 AI 军师入口 -->
+          <button type="button" class="px-card ai-banner-card" id="btn-ai-context">
+            <div class="ai-banner-ico" id="ai-banner-ico"></div>
+            <div class="ai-banner-copy">
+              <strong>召唤 AI 军师 · 状态卷轴</strong>
+              <span>勾选任意模块，一键复制发给任意 AI</span>
+            </div>
+            <span class="arrow-chip">→</span>
+          </button>
+
+          <div class="modules-list" id="modules-grid"></div>
+
+          <!-- 品牌与存档管理 -->
+          <div class="px-card settings-card">
+            <button type="button" class="setting-row" id="action-edit-profile">
+              <span>编辑角色档案（Lv / 身高 / 体重）</span><span>›</span>
+            </button>
+            <button type="button" class="setting-row" id="action-view-cover">
+              <span>回到封面页</span><span>›</span>
+            </button>
+            <button type="button" class="setting-row" id="action-export">
+              <span>导出本地存档 (JSON)</span><span>›</span>
+            </button>
+            <button type="button" class="setting-row" id="action-import">
+              <span>导入本地存档 (JSON)</span><span>›</span>
+            </button>
+            <button type="button" class="setting-row danger" id="action-reset">
+              <span>重置为示例营地</span><span>›</span>
+            </button>
+            <input type="file" id="import-file" accept=".json,application/json" hidden />
+          </div>
+          <p class="brand-foot">OPTIVIBE STUDIO · OPTIMAL EXPERIENCE</p>
+        </section>
+      </main>
+
+      <!-- 底部拇指导航栏（安全区适配） -->
+      <nav class="bottom-nav" id="bottom-nav" aria-label="主导航">
+        <button type="button" class="nav-btn active" data-tab="home">
+          <span class="nav-ico" data-ico="home"></span>
+          <span>营地</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="quests">
+          <span class="nav-ico" data-ico="quest"></span>
+          <span>任务</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="assets">
+          <span class="nav-ico" data-ico="bag"></span>
+          <span>行囊</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="diary">
+          <span class="nav-ico" data-ico="diary"></span>
+          <span>日记</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="modules">
+          <span class="nav-ico" data-ico="grid"></span>
+          <span>模块</span>
+        </button>
+      </nav>
+
+      <!-- 极简品牌封面（仅主体标识 + OPTIVIBE + START） -->
+      <div class="cover-overlay" id="cover-overlay">
+        <div class="cover-inner">
+          <img class="cover-logo-img" src="optivibe-wordmark.png" alt="OPTIVIBE" />
+          <button type="button" class="px-btn px-btn-clay cover-enter-btn" id="btn-enter-app">
+            <span>START</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 漂浮 EXP 反馈 -->
+      <div class="exp-pop-layer" id="exp-pop-layer" aria-hidden="true"></div>
+
+      <!-- 每次点击的可见涟漪反馈层 -->
+      <div class="tap-fx-layer" id="tap-fx-layer" aria-hidden="true"></div>
+
+      <!-- 底部轻提示 -->
+      <div class="px-toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- 弹窗：编辑角色档案 -->
+  <div class="modal-backdrop" id="modal-profile" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>编辑角色档案</h3>
+        <button type="button" class="sheet-x" data-close="modal-profile">×</button>
+      </div>
+      <form id="form-profile" class="sheet-body">
+        <div class="form-2">
+          <label class="field"><span>冒险者称呼</span><input type="text" name="name" required maxlength="20" /></label>
+          <label class="field"><span>出生日期</span><input type="date" name="birthday" required /></label>
+          <label class="field"><span>身高 (cm)</span><input type="number" name="height" min="80" max="250" step="0.5" required /></label>
+          <label class="field"><span>体重 (kg)</span><input type="number" name="weight" min="20" max="300" step="0.1" required /></label>
+        </div>
+        <label class="field"><span>个人签名</span><input type="text" name="motto" maxlength="60" /></label>
+        <div class="sheet-foot">
+          <button type="button" class="px-btn px-btn-cream" data-close="modal-profile">取消</button>
+          <button type="submit" class="px-btn px-btn-clay">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：委托任务 -->
+  <div class="modal-backdrop" id="modal-quest" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3 id="modal-quest-title">接下新委托</h3>
+        <button type="button" class="sheet-x" data-close="modal-quest">×</button>
+      </div>
+      <form id="form-quest" class="sheet-body">
+        <input type="hidden" name="id" />
+        <label class="field"><span>委托内容</span><input type="text" name="title" required maxlength="50" placeholder="例如：把房租交了" /></label>
+        <div class="form-2">
+          <label class="field">
+            <span>类型</span>
+            <select name="tier">
+              <option value="main">主线剧情</option>
+              <option value="side">支线委托</option>
+              <option value="daily">日常修炼</option>
+            </select>
+          </label>
+          <label class="field"><span>截止日期</span><input type="date" name="dueDate" /></label>
+          <label class="field"><span>进度 (%)</span><input type="number" name="progress" min="0" max="100" step="5" value="0" /></label>
+          <label class="field"><span>金币变动 (G)</span><input type="number" name="assetImpact" step="100" placeholder="-3200" /></label>
+        </div>
+        <label class="field"><span>标签</span><input type="text" name="tag" maxlength="16" placeholder="生活 / 工作 / 身体" /></label>
+        <div class="sheet-foot">
+          <button type="button" class="px-btn px-btn-danger" id="btn-delete-quest" hidden>丢弃</button>
+          <div class="spacer"></div>
+          <button type="button" class="px-btn px-btn-cream" data-close="modal-quest">取消</button>
+          <button type="submit" class="px-btn px-btn-clay">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：金币袋 -->
+  <div class="modal-backdrop" id="modal-asset" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3 id="modal-asset-title">添加金币袋</h3>
+        <button type="button" class="sheet-x" data-close="modal-asset">×</button>
+      </div>
+      <form id="form-asset" class="sheet-body">
+        <input type="hidden" name="id" />
+        <label class="field"><span>名称</span><input type="text" name="name" required maxlength="24" placeholder="例如：工资卡" /></label>
+        <div class="form-2">
+          <label class="field">
+            <span>分类</span>
+            <select name="category">
+              <option value="cash">随身现金</option>
+              <option value="invest">长期宝库</option>
+              <option value="other">其他物资</option>
+              <option value="debt">待还账单</option>
+            </select>
+          </label>
+          <label class="field"><span>金额 (G)</span><input type="number" name="amount" min="0" step="0.01" required /></label>
+        </div>
+        <div class="sheet-foot">
+          <button type="button" class="px-btn px-btn-danger" id="btn-delete-asset" hidden>删除</button>
+          <div class="spacer"></div>
+          <button type="button" class="px-btn px-btn-cream" data-close="modal-asset">取消</button>
+          <button type="submit" class="px-btn px-btn-clay">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：装备模块 -->
+  <div class="modal-backdrop" id="modal-module" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3 id="modal-module-title">装上新模块</h3>
+        <button type="button" class="sheet-x" data-close="modal-module">×</button>
+      </div>
+      <form id="form-module" class="sheet-body">
+        <input type="hidden" name="id" />
+        <div class="chip-row" id="module-presets">
+          <button type="button" class="chip" data-preset="fitness">健身房图纸</button>
+          <button type="button" class="chip" data-preset="side">副业工坊</button>
+          <button type="button" class="chip" data-preset="reading">读书角</button>
+        </div>
+        <div class="form-2">
+          <label class="field"><span>模块名字</span><input type="text" name="title" required maxlength="18" /></label>
+          <label class="field">
+            <span>图标</span>
+            <select name="icon">
+              <option value="potion">药水</option>
+              <option value="dumbbell">哑铃</option>
+              <option value="book">书本</option>
+              <option value="spark">星芒</option>
+              <option value="chest">宝箱</option>
+              <option value="sword">长剑</option>
+            </select>
+          </label>
+        </div>
+        <label class="field"><span>一句话近况</span><input type="text" name="summary" required maxlength="60" /></label>
+        <div class="form-2">
+          <label class="field"><span>属性 1（名: 值）</span><input type="text" name="metric1" /></label>
+          <label class="field"><span>属性 2（名: 值）</span><input type="text" name="metric2" /></label>
+        </div>
+        <div class="form-2">
+          <label class="field"><span>最近变化</span><input type="text" name="delta" maxlength="24" /></label>
+          <label class="field"><span>提醒日期</span><input type="date" name="upcomingDate" /></label>
+        </div>
+        <label class="field"><span>提醒事件名</span><input type="text" name="upcomingTitle" maxlength="32" /></label>
+        <div class="sheet-foot">
+          <button type="button" class="px-btn px-btn-danger" id="btn-delete-module" hidden>卸下</button>
+          <div class="spacer"></div>
+          <button type="button" class="px-btn px-btn-cream" data-close="modal-module">取消</button>
+          <button type="submit" class="px-btn px-btn-clay">装备上</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：AI 军师卷轴 -->
+  <div class="modal-backdrop" id="modal-ai" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div>
+          <h3>召唤 AI 军师</h3>
+          <p class="sheet-sub">勾选模块，一键复制卷轴</p>
+        </div>
+        <button type="button" class="sheet-x" data-close="modal-ai">×</button>
+      </div>
+      <div class="sheet-body">
+        <div class="ai-checks" id="ai-module-checks"></div>
+        <textarea class="ai-scroll" id="ai-context-output" readonly rows="10"></textarea>
+        <div class="sheet-foot">
+          <span class="ai-tip" id="ai-token-hint">0 字</span>
+          <div class="spacer"></div>
+          <button type="button" class="px-btn px-btn-cream" data-close="modal-ai">收起</button>
+          <button type="button" class="px-btn px-btn-clay" id="btn-copy-ai">复制卷轴</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="pixel-art.js"></script>
+  <script src="schema.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
