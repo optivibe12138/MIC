@@ -1,36 +1,71 @@
 /* ==========================================================
-   OPTIVIBE · 像素营地 v0.3 — 数据协议与示例存档
+   OPTIVIBE v0.7 — 数据协议（无假数据，真实空白起点）
    ========================================================== */
 
-window.LIFE_OS_STORAGE_KEY = "life_os_optivibe_v4";
+window.LIFE_OS_STORAGE_KEY = "life_os_optivibe_v7";
 
-function formatLocalDate(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function pad2(n) {
+  return String(n).padStart(2, "0");
 }
 
-function addDays(base, days) {
-  const d = new Date(base.getTime());
-  d.setDate(d.getDate() + days);
-  return formatLocalDate(d);
+function formatLocalDate(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+function formatFullTimestamp(date) {
+  return `${formatLocalDate(date)} ${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+}
+
+function formatTimeOnly(date) {
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
 }
 
 window.LifeOSDate = {
   todayStr() {
     return formatLocalDate(new Date());
   },
+  nowTimestamp() {
+    return formatFullTimestamp(new Date());
+  },
+  nowTime() {
+    return formatTimeOnly(new Date());
+  },
+  nowDotDate() {
+    const d = new Date();
+    return `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}`;
+  },
+  elapsedSince(isoOrTs) {
+    if (!isoOrTs) return "";
+    const normalized = String(isoOrTs).replace(" ", "T");
+    const start = new Date(normalized);
+    if (Number.isNaN(start.getTime())) return "";
+    const diffSec = Math.max(0, Math.floor((Date.now() - start.getTime()) / 1000));
+    const days = Math.floor(diffSec / 86400);
+    const hrs = Math.floor((diffSec % 86400) / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    const secs = diffSec % 60;
+    if (days > 0) return `${days} 天 ${hrs} 时 ${mins} 分`;
+    if (hrs > 0) return `${hrs} 时 ${mins} 分 ${secs} 秒`;
+    return `${mins} 分 ${secs} 秒`;
+  },
+  dayCountSince(isoOrTs) {
+    if (!isoOrTs) return 1;
+    const start = new Date(String(isoOrTs).replace(" ", "T"));
+    if (Number.isNaN(start.getTime())) return 1;
+    const sDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    const now = new Date();
+    const tDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.max(1, Math.floor((tDay - sDay) / 86400000) + 1);
+  },
   daysFromToday(dateStr) {
     if (!dateStr) return null;
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const [y, m, d] = dateStr.split("-").map(Number);
-    const target = new Date(y, m - 1, d);
-    return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    return Math.round((new Date(y, m - 1, d) - today) / 86400000);
   },
   calcAge(birthdayStr) {
-    if (!birthdayStr) return { age: "--", nextBirthdayDays: 0, yearProgress: 0 };
+    if (!birthdayStr) return { age: null, nextBirthdayDays: null, yearProgress: 0 };
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const [y, m, d] = birthdayStr.split("-").map(Number);
@@ -45,8 +80,8 @@ window.LifeOSDate = {
     let next = new Date(today.getFullYear(), m - 1, d);
     if (next < today) next = new Date(today.getFullYear() + 1, m - 1, d);
 
-    const nextBirthdayDays = Math.round((next - today) / (1000 * 60 * 60 * 24));
-    const totalYearDays = Math.max(1, Math.round((next - last) / (1000 * 60 * 60 * 24)));
+    const nextBirthdayDays = Math.round((next - today) / 86400000);
+    const totalYearDays = Math.max(1, Math.round((next - last) / 86400000));
     const yearProgress = Math.max(0, Math.min(100, Math.round(((totalYearDays - nextBirthdayDays) / totalYearDays) * 100)));
     return { age, nextBirthdayDays, yearProgress };
   },
@@ -71,187 +106,83 @@ window.LifeOSDate = {
 };
 
 window.MOOD_META = {
-  smile: { label: "元气满满", reply: "今天手感不错，顺手推一件主线吧～" },
-  calm: { label: "平静舒服", reply: "节奏很稳，按自己的步子慢慢来。" },
-  tired: { label: "有点累了", reply: "辛苦啦，今天就只留最重要的一件事。" },
-  lazy: { label: "想摸会儿鱼", reply: "偶尔回回血很正常，明天再继续！" },
+  smile: { label: "元气满满", reply: "今天手感不错，按自己的节奏来吧。" },
+  calm: { label: "平静舒服", reply: "稳稳当当的一刻，很适合记录下来。" },
+  tired: { label: "有点累了", reply: "辛苦啦，今天就先照顾好自己。" },
+  lazy: { label: "想摸会儿鱼", reply: "偶尔回回血也很棒，明天再继续。" },
 };
 
 window.MODULE_PRESETS = {
+  health: {
+    title: "体力与作息",
+    icon: "potion",
+    summary: "记录睡眠、体重与身体状态的变化",
+    metric1: "平均睡眠: --",
+    metric2: "目标体重: --",
+    delta: "",
+    upcomingTitle: "",
+  },
   fitness: {
     title: "健身房",
     icon: "dumbbell",
-    summary: "这周练了 2 次，下肢恢复好了",
-    metric1: "本周出勤: 2 / 4 次",
-    metric2: "目标体重: 68.0 kg",
-    delta: "+1 次",
-    upcomingTitle: "体测与力量复盘",
-    offsetDays: 10,
-  },
-  side: {
-    title: "副业工坊",
-    icon: "chest",
-    summary: "手机端原型慢慢成形，准备找朋友试手感",
-    metric1: "当前阶段: 原型打磨",
-    metric2: "本月进账: 2,400 G",
-    delta: "+800 G",
-    upcomingTitle: "找朋友内测反馈",
-    offsetDays: 12,
+    summary: "记录训练频次与力量目标",
+    metric1: "本周出勤: 0 次",
+    metric2: "下次训练: 待安排",
+    delta: "",
+    upcomingTitle: "",
   },
   reading: {
     title: "读书角",
     icon: "book",
-    summary: "睡前留 25 分钟翻几页书，不刷手机真舒服",
-    metric1: "当前进度: 62%",
-    metric2: "本月已读: 1.5 本",
-    delta: "+12%",
-    upcomingTitle: "写几句读后感",
-    offsetDays: 15,
+    summary: "记录正在读的书与每日输入",
+    metric1: "当前进度: 0%",
+    metric2: "本月已读: 0 本",
+    delta: "",
+    upcomingTitle: "",
+  },
+  side: {
+    title: "副业工坊",
+    icon: "chest",
+    summary: "记录个人想法、项目与阶段收益",
+    metric1: "当前阶段: 构思中",
+    metric2: "本月进账: 0 G",
+    delta: "",
+    upcomingTitle: "",
+  },
+  ai: {
+    title: "AI 小工坊",
+    icon: "spark",
+    summary: "把常用板块打包给 AI，不用重复交代背景",
+    metric1: "已存模板: 0 个",
+    metric2: "本周调用: 0 次",
+    delta: "",
+    upcomingTitle: "",
   },
 };
 
 window.createDefaultState = function () {
-  const now = new Date();
-  const today = formatLocalDate(now);
-  const yesterday = addDays(now, -1);
-  const twoDaysAgo = addDays(now, -2);
-  const threeDaysAgo = addDays(now, -3);
-  const fourDaysAgo = addDays(now, -4);
-
   return {
     theme: "clay",
     sound: true,
-    coverSeen: false,
+    soundVolume: "mid", // low | mid | high
+    onboarded: false,
+    firstTipDismissed: false,
+    startedAt: "", // 精确到秒 YYYY-MM-DD HH:mm:ss
     mood: "smile",
-    streak: 5,
+    streak: 1,
     profile: {
-      name: "冒险者",
-      birthday: "2000-05-18",
-      height: 176,
-      weight: 71.2,
-      motto: "每一次点击，都值得更好的体验",
+      name: "",
+      avatarId: 0,
+      birthday: "",
+      height: "",
+      weight: "",
+      targetWeight: "",
+      motto: "",
     },
-    assets: [
-      { id: "a1", name: "随身现金 / 活期", category: "cash", amount: 28500 },
-      { id: "a2", name: "稳健宝库 / 理财", category: "invest", amount: 64200 },
-      { id: "a3", name: "备用物资 / 应收", category: "other", amount: 8600 },
-      { id: "a4", name: "信用卡账单", category: "debt", amount: 3400 },
-    ],
-    quests: [
-      {
-        id: "q1",
-        title: "交房租和物业费",
-        tier: "main",
-        dueDate: addDays(now, 2),
-        progress: 0,
-        done: false,
-        assetImpact: -3200,
-        tag: "生活",
-      },
-      {
-        id: "q2",
-        title: "把手机端像素面板打磨顺手",
-        tier: "main",
-        dueDate: addDays(now, 5),
-        progress: 55,
-        done: false,
-        assetImpact: 0,
-        tag: "OPTIVIBE",
-      },
-      {
-        id: "q3",
-        title: "确认项目尾款到账时间",
-        tier: "side",
-        dueDate: addDays(now, 9),
-        progress: 70,
-        done: false,
-        assetImpact: 8500,
-        tag: "金币",
-      },
-      {
-        id: "q4",
-        title: "清理吃灰的自动续费会员",
-        tier: "side",
-        dueDate: addDays(now, 12),
-        progress: 20,
-        done: false,
-        assetImpact: -199,
-        tag: "省钱",
-      },
-      {
-        id: "q5",
-        title: "晨间称重 + 伸个大懒腰",
-        tier: "daily",
-        dueDate: today,
-        progress: 100,
-        done: true,
-        assetImpact: 0,
-        tag: "健康",
-      },
-      {
-        id: "q6",
-        title: "睡前花 30 秒来营火边存个档",
-        tier: "daily",
-        dueDate: today,
-        progress: 0,
-        done: false,
-        assetImpact: 0,
-        tag: "习惯",
-      },
-    ],
-    modules: [
-      {
-        id: "m1",
-        title: "体力与作息",
-        icon: "potion",
-        summary: "这周睡得更踏实了，体重悄悄降了一点点",
-        metrics: [
-          { k: "平均睡眠", v: "7.4 h" },
-          { k: "目标体重", v: "68.5 kg" },
-        ],
-        delta: "体重 -0.4kg",
-        upcoming: [{ title: "约个时间做体检", date: addDays(now, 18) }],
-      },
-      {
-        id: "m2",
-        title: "AI 小工坊",
-        icon: "spark",
-        summary: "每个新需求都能做成模块插进来，问 AI 不用重复交代",
-        metrics: [
-          { k: "已挂模块", v: "2 件" },
-          { k: "本周调用", v: "6 次" },
-        ],
-        delta: "+2 个模板",
-        upcoming: [{ title: "整理这个月的复盘词", date: addDays(now, 6) }],
-      },
-    ],
-    snapshots: [
-      { date: fourDaysAgo, netAssets: 95400, weight: 71.9, doneCount: 1 },
-      { date: threeDaysAgo, netAssets: 96100, weight: 71.7, doneCount: 2 },
-      { date: twoDaysAgo, netAssets: 96650, weight: 71.6, doneCount: 1 },
-      { date: yesterday, netAssets: 97050, weight: 71.4, doneCount: 2 },
-    ],
-    changelog: [
-      {
-        id: "log1",
-        date: yesterday,
-        type: "snapshot",
-        title: "营火存档",
-        summary: "推进挺顺的一天，体重轻轻掉了一点，理财也涨了小红包。",
-        diffs: [
-          { label: "金币 +400 G", kind: "up" },
-          { label: "体重 -0.2 kg", kind: "up" },
-          { label: "完成 2 件委托", kind: "neutral" },
-        ],
-      },
-      {
-        id: "log2",
-        date: twoDaysAgo,
-        type: "note",
-        title: "随手记",
-        summary: "果然还是手机端最顺手，暖陶米白配像素感看着很舒服。",
-        diffs: [],
-      },
-    ],
+    assets: [],
+    quests: [],
+    modules: [],
+    snapshots: [],
+    changelog: [],
   };
 };

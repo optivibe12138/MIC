@@ -1522,3 +1522,609 @@ button {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* ==========================================================
+   v0.7 新增：4步轻建档引导 + 像素粒子文字演变转场 + 三档音量 + 起点提示
+   ========================================================== */
+
+.first-tip-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  background: var(--amber-soft);
+  border: 2px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--amber-text);
+}
+
+.first-tip-bar button {
+  border: none;
+  background: transparent;
+  font-size: 17px;
+  font-weight: 900;
+  color: inherit;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.static-row {
+  cursor: default;
+}
+
+.vol-seg {
+  display: inline-flex;
+  border: 2px solid var(--border);
+  background: var(--surface-inner);
+}
+
+.vol-seg button {
+  border: none;
+  border-right: 2px solid var(--border);
+  background: transparent;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-sub);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.vol-seg button:last-child {
+  border-right: none;
+}
+
+.vol-seg button.active {
+  background: var(--clay);
+  color: #fff;
+}
+
+.profile-since-box {
+  padding: 8px 10px;
+  background: var(--surface-inner);
+  border: 2px dashed var(--bevel-lo);
+  font-size: 12px;
+  color: var(--ink-sub);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 4 步轻建档全屏层 ---------- */
+.onboard-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  background-image:
+    linear-gradient(var(--bg-dot) 2px, transparent 2px),
+    linear-gradient(90deg, var(--bg-dot) 2px, transparent 2px);
+  background-size: 20px 20px;
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  padding: calc(14px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
+  transition: opacity 0.28s var(--ease-soft);
+}
+
+.ob-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 36px;
+}
+
+.ob-top .ob-text-btn:first-child { justify-self: start; }
+.ob-top .ob-text-btn:last-child { justify-self: end; }
+
+.ob-text-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.ob-text-btn:active { color: var(--ink); }
+
+.ob-step-tag {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--clay);
+  font-variant-numeric: tabular-nums;
+}
+
+.ob-progress {
+  width: 100%;
+  height: 8px;
+  margin-top: 8px;
+  background: var(--surface-inner);
+  border: 2px solid var(--border);
+  overflow: hidden;
+}
+
+.ob-progress-fill {
+  height: 100%;
+  width: 25%;
+  background: var(--clay);
+  transition: width 0.3s var(--ease-soft);
+}
+
+.ob-body {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 18px 0;
+}
+
+.ob-body::-webkit-scrollbar { display: none; }
+
+.ob-step {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: viewIn 0.26s var(--ease-soft);
+}
+
+.ob-clock-pill {
+  align-self: flex-start;
+  padding: 4px 10px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--shadow);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--clay-lo);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="clay-night"] .ob-clock-pill {
+  color: var(--clay-hi);
+}
+
+.ob-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+
+.ob-desc {
+  margin: -6px 0 2px;
+  font-size: 13px;
+  color: var(--ink-sub);
+  line-height: 1.5;
+}
+
+.ob-avatar-preview {
+  width: 64px;
+  height: 64px;
+  background: var(--surface);
+  border: 3px solid var(--border);
+  box-shadow: 3px 3px 0 var(--shadow);
+  display: grid;
+  place-items: center;
+}
+
+.ob-field input {
+  background: var(--surface) !important;
+  height: 44px !important;
+  border-width: 3px !important;
+}
+
+.ob-live-echo {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--clay);
+  min-height: 20px;
+}
+
+.ob-mood-wrap,
+.ob-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ob-group input {
+  height: 42px;
+  padding: 0 11px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  font-size: 16px;
+  outline: none;
+}
+
+.ob-group input:focus {
+  border-color: var(--clay);
+}
+
+.ob-mini-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+
+.ob-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 30px;
+}
+
+.ob-echo-chip {
+  padding: 4px 10px;
+  background: var(--surface);
+  border: 2px dashed var(--bevel-lo);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+
+.ob-echo-chip.ready {
+  border-style: solid;
+  border-color: var(--border);
+  background: var(--sage-soft);
+  color: var(--sage-text);
+}
+
+.ob-foot {
+  padding-top: 8px;
+}
+
+.ob-next-btn {
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
+}
+
+/* ---------- 文字像素粒子变形转场 ---------- */
+.morph-overlay {
+  position: absolute;
+  inset: 0;
+  background: #f5efe5;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.45s var(--ease-soft);
+}
+
+.morph-overlay.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#morph-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.morph-skip {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top));
+  right: 16px;
+  padding: 5px 12px;
+  border: 2px solid #8c7b6d;
+  background: rgba(252, 248, 242, 0.85);
+  color: #635449;
+  font-size: 12px;
+  font-weight: 700;
+  z-index: 2;
+}
+
+.morph-caption {
+  position: absolute;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #8c7b6d;
+  letter-spacing: 0.08em;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+
+.morph-caption.show {
+  opacity: 1;
+}
+
+/* ==========================================================
+   v0.8 新增：两步建档（实时秒钟主视觉） + 极干净演变画布 + 右下角箭头
+   ========================================================== */
+
+.ob-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ob-spacer {
+  display: block;
+}
+
+.moment-clock-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 28px 14px 24px;
+  margin-bottom: 10px;
+  background: var(--surface);
+  border: 3px solid var(--border);
+  box-shadow:
+    inset 0 2px 0 var(--bevel-hi),
+    inset 0 -2px 0 var(--bevel-lo),
+    4px 4px 0 var(--shadow);
+  text-align: center;
+}
+
+.moment-date {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+}
+
+.moment-time {
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.moment-dot-line {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--clay);
+  letter-spacing: 0.08em;
+}
+
+.moment-input-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 演变页底部时间印章 + 短句（整体上移，与两行大字形成平衡比例） */
+.morph-stamp {
+  position: absolute;
+  top: 59%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.6s var(--ease-soft), transform 0.6s var(--ease-soft);
+  pointer-events: none;
+}
+
+.morph-stamp-time {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9a897b;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+}
+
+.morph-stamp-line {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #5c4c40;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+}
+
+.morph-stamp.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.morph-arrow-btn {
+  position: absolute;
+  right: 24px;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  width: 50px;
+  height: 50px;
+  border: 3px solid #4a3529;
+  background: #c27652;
+  color: #fff8f0;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.28),
+    3px 3px 0 #5c4030;
+  opacity: 0;
+  transform: translateY(10px) scale(0.92);
+  pointer-events: none;
+  transition: opacity 0.45s var(--ease-soft), transform 0.45s var(--ease-soft), box-shadow 0.18s ease;
+}
+
+.morph-arrow-btn.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.morph-arrow-btn.show:active {
+  transform: scale(0.93) translateY(1px);
+  box-shadow: 1px 1px 0 #5c4030;
+}
+
+/* ==========================================================
+   v0.9 新增：三款像素头像选择器 + 年月日三联下拉栏
+   ========================================================== */
+
+.avatar-picker-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+  max-width: 264px;
+}
+
+.avatar-picker.compact {
+  max-width: none;
+}
+
+.av-choice {
+  height: 68px;
+  padding: 6px;
+  background: var(--surface);
+  border: 3px solid var(--border);
+  box-shadow: inset 0 2px 0 var(--bevel-hi), 2px 2px 0 var(--shadow);
+  display: grid;
+  place-items: center;
+  transition: transform 0.2s var(--ease-soft), border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.av-choice:active {
+  transform: scale(0.94);
+}
+
+.av-choice.active {
+  background: var(--amber-soft);
+  border-color: var(--clay);
+  box-shadow: inset 0 0 0 2px var(--clay-hi), 3px 3px 0 var(--shadow);
+}
+
+.dob-selects {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 8px;
+}
+
+.dob-selects select {
+  width: 100%;
+  height: 44px;
+  padding: 0 8px;
+  border: 3px solid var(--border);
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  outline: none;
+}
+
+#pf-dob-selects select {
+  height: 40px;
+  border-width: 2px;
+  background: var(--surface-inner);
+}
+
+.dob-selects select:focus {
+  border-color: var(--clay);
+}
+
+/* ==========================================================
+   v0.10 精调：默认单头像可拉开选择 + 年月日下拉严格垂直居中
+   ========================================================== */
+
+.avatar-drawer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar-trigger {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  transition: transform 0.2s var(--ease-soft);
+}
+
+.avatar-trigger:active {
+  transform: scale(0.95);
+}
+
+.av-main-slot {
+  width: 72px;
+  height: 72px;
+  background: var(--surface);
+  border: 3px solid var(--border);
+  box-shadow: inset 0 2px 0 var(--bevel-hi), 3px 3px 0 var(--shadow);
+  display: grid;
+  place-items: center;
+}
+
+.av-expand-pill {
+  padding: 2px 10px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  box-shadow: 1px 1px 0 var(--shadow);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.avatar-trigger[aria-expanded="true"] .av-expand-pill {
+  background: var(--clay);
+  color: #fff;
+}
+
+.avatar-tray {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  animation: viewIn 0.22s var(--ease-soft);
+}
+
+/* 严格垂直居中，保留单一原生箭头，避免任何 WebView 双箭头问题 */
+.dob-selects select {
+  height: 44px;
+  line-height: 40px;
+  padding: 0 8px;
+  text-align: center;
+  text-align-last: center;
+  background-color: var(--surface);
+  background-image: none !important;
+}
+
+#pf-dob-selects select {
+  height: 40px;
+  line-height: 36px;
+  background-color: var(--surface-inner);
+}
+
+.dob-selects select option {
+  text-align: left;
+}

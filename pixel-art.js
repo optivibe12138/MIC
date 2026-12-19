@@ -151,14 +151,55 @@ window.PixelArt = (function () {
     return `<svg class="px-svg" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${ICONS[name] || ICONS.star}</svg>`;
   }
 
-  /* ---------- 暖陶像素小人头像 ---------- */
-  function avatar(size = 52, mood = "smile") {
+  /* ---------- 三款暖陶像素人物头像（无性别设定，可随心情换表情） ---------- */
+  function avatar(size = 52, mood = "smile", charId = 0) {
     const eyes =
       mood === "tired" || mood === "calm"
         ? px(6, 7, 2, 1, "#2d221c") + px(10, 7, 2, 1, "#2d221c")
         : px(6, 6, 1, 2, "#2d221c") + px(10, 6, 1, 2, "#2d221c");
     const cheek = px(5, 8, 1, 1, "#e89b87") + px(11, 8, 1, 1, "#e89b87");
     const mouth = mood === "smile" ? px(7, 9, 3, 1, "#9e5536") : px(7, 9, 2, 1, "#9e5536");
+
+    if (Number(charId) === 1) {
+      // 角色 2：软帽围巾（贝雷软帽 + 暖米白围巾 + 陶土毛衣）
+      return `
+        <svg class="px-svg px-bob" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          ${px(4, 1, 8, 2, "#4a3529")}${px(2, 2, 12, 2, "#634637")}${px(3, 4, 10, 1, "#c27652")}
+          ${px(3, 4, 2, 4, "#4a3529")}${px(11, 4, 2, 4, "#4a3529")}
+          ${px(4, 5, 8, 5, "#f7d9be")}${eyes}${cheek}${mouth}
+          ${px(3, 10, 10, 2, "#f5e8d0")}${px(10, 11, 2, 3, "#f5e8d0")}${px(4, 10, 8, 1, "#d9c2a0")}
+          ${px(3, 12, 10, 2, "#c27652")}${px(5, 12, 6, 2, "#a85c3b")}
+          ${px(2, 11, 1, 2, "#f7d9be")}${px(13, 11, 1, 2, "#f7d9be")}
+          ${px(4, 14, 3, 2, "#4a3529")}${px(9, 14, 3, 2, "#4a3529")}
+        </svg>
+      `;
+    }
+
+    if (Number(charId) === 2) {
+      // 角色 3：栗发圆镜（蓬松栗发 + 圆框眼镜 + 暖琥珀针织衫）
+      const glasses =
+        px(5, 6, 3, 2, "rgba(255,250,242,0.45)") +
+        px(9, 6, 3, 2, "rgba(255,250,242,0.45)") +
+        px(4, 6, 1, 2, "#3b281c") +
+        px(8, 6, 1, 1, "#3b281c") +
+        px(12, 6, 1, 2, "#3b281c") +
+        px(5, 5, 3, 1, "#3b281c") +
+        px(9, 5, 3, 1, "#3b281c") +
+        px(5, 8, 3, 1, "#3b281c") +
+        px(9, 8, 3, 1, "#3b281c");
+      return `
+        <svg class="px-svg px-bob" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          ${px(3, 1, 10, 2, "#7d4f32")}${px(2, 2, 12, 3, "#96603e")}${px(3, 3, 1, 4, "#6b4228")}${px(12, 3, 1, 4, "#6b4228")}
+          ${px(4, 4, 8, 6, "#f7d9be")}${eyes}${glasses}${cheek}${mouth}
+          ${px(4, 10, 8, 1, "#f5e8d0")}${px(3, 11, 10, 3, "#d69833")}${px(6, 11, 4, 3, "#bd7c17")}
+          ${px(7, 11, 2, 2, "#ffe48f")}
+          ${px(2, 11, 1, 2, "#f7d9be")}${px(13, 11, 1, 2, "#f7d9be")}
+          ${px(4, 14, 3, 2, "#593b2a")}${px(9, 14, 3, 2, "#593b2a")}
+        </svg>
+      `;
+    }
+
+    // 角色 1（默认）：发带旅人
     return `
       <svg class="px-svg px-bob" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
         ${px(4, 1, 8, 2, "#593b2a")}${px(3, 2, 10, 3, "#6e4934")}${px(3, 3, 2, 4, "#4a3022")}${px(11, 3, 2, 4, "#4a3022")}
