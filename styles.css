@@ -291,6 +291,16 @@ button {
   color: var(--ink-sub);
 }
 
+.header-live-clock {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--clay-dark);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4px;
+  line-height: 1.15;
+  opacity: 0.85;
+}
+
 .topbar-actions {
   display: flex;
   gap: 7px;
@@ -1991,7 +2001,7 @@ button {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   width: 100%;
-  max-width: 264px;
+  max-width: 288px;
 }
 
 .avatar-picker.compact {
@@ -1999,7 +2009,7 @@ button {
 }
 
 .av-choice {
-  height: 68px;
+  height: 76px;
   padding: 6px;
   background: var(--surface);
   border: 3px solid var(--border);
@@ -2007,6 +2017,11 @@ button {
   display: grid;
   place-items: center;
   transition: transform 0.2s var(--ease-soft), border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.av-choice::after {
+  content: none;
+  display: none;
 }
 
 .av-choice:active {
@@ -2075,8 +2090,8 @@ button {
 }
 
 .av-main-slot {
-  width: 72px;
-  height: 72px;
+  width: 86px;
+  height: 86px;
   background: var(--surface);
   border: 3px solid var(--border);
   box-shadow: inset 0 2px 0 var(--bevel-hi), 3px 3px 0 var(--shadow);
@@ -2108,13 +2123,14 @@ button {
   animation: viewIn 0.22s var(--ease-soft);
 }
 
-/* 严格垂直居中，保留单一原生箭头，避免任何 WebView 双箭头问题 */
+/* 严格垂直居中，文字靠右紧贴方框右侧，保留单一原生箭头 */
 .dob-selects select {
   height: 44px;
   line-height: 40px;
-  padding: 0 8px;
-  text-align: center;
-  text-align-last: center;
+  padding: 0 6px 0 8px;
+  text-align: right;
+  text-align-last: right;
+  direction: ltr;
   background-color: var(--surface);
   background-image: none !important;
 }
@@ -2126,5 +2142,486 @@ button {
 }
 
 .dob-selects select option {
-  text-align: left;
+  text-align: right;
+}
+
+/* 防止手机滑动时触发按钮误触回弹 */
+.app-views,
+.app-views button,
+.bottom-nav,
+.bottom-nav button {
+  touch-action: manipulation;
+}
+.app-views {
+  touch-action: pan-y;
+}
+
+/* 睡眠卡片：入睡中温柔暖琥珀光晕 */
+.sleep-tile.sleeping {
+  background: var(--amber-soft);
+  border-color: var(--clay);
+  box-shadow: inset 0 0 0 2px var(--clay-hi), 3px 3px 0 var(--shadow);
+}
+.sleep-tile.sleeping .tile-val {
+  color: var(--clay-dark);
+}
+.hud-tile .diary-val {
+  font-size: 18px;
+}
+
+/* ==========================================================
+   4 大实用核心模块样式（钱袋 / 碎碎念 / 待办 / 睡眠）
+   ========================================================== */
+.quick-add-card {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.section-mini-head {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-sub);
+  padding: 4px 2px 0;
+  letter-spacing: 0.4px;
+}
+.month-stat-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink-sub);
+  margin-top: 6px;
+}
+.month-stat-row strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.tx-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tx-type-seg {
+  display: flex;
+  flex-shrink: 0;
+}
+.tx-type-seg button {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.tx-amount-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 2px solid var(--border);
+  background: var(--surface-inner);
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.tx-cat-row {
+  margin-top: 0;
+}
+.tx-list,
+.sleep-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tx-item,
+.sleep-log-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+.tx-item-main,
+.sleep-log-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tx-item-title,
+.sleep-log-dur {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.tx-item-meta,
+.sleep-log-meta {
+  font-size: 11px;
+  color: var(--ink-sub);
+}
+.tx-item-val {
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.tx-item-val.expense { color: var(--clay-dark); }
+.tx-item-val.income { color: #4f7a68; }
+.mini-del-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-sub);
+  font-size: 15px;
+  padding: 2px 6px;
+  opacity: 0.6;
+}
+.mini-del-btn:hover { opacity: 1; }
+
+/* 睡眠独立页 */
+.sleep-hero-card {
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.sleep-hero-status {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-sub);
+}
+.sleep-hero-timer {
+  font-size: 30px;
+  font-weight: 900;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.sleep-chart-card {
+  padding: 12px 14px;
+}
+.sleep-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  align-items: end;
+  height: 96px;
+  margin-top: 10px;
+  padding-top: 8px;
+}
+.sleep-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+}
+.sleep-bar-fill {
+  width: 100%;
+  max-width: 24px;
+  min-height: 4px;
+  background: var(--clay);
+  border: 2px solid var(--border);
+  transition: height 0.3s ease;
+}
+.sleep-bar-fill.empty {
+  background: var(--surface-inner);
+  opacity: 0.5;
+}
+.sleep-bar-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+.note-tag-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--clay-dark);
+  background: var(--amber-soft);
+  padding: 1px 6px;
+  border: 1.5px solid var(--border);
+  margin-right: 6px;
+}
+
+/* ==========================================================
+   精致化增强：单周日程条 / 钱袋收支总览图 / 睡眠 8h 基准线与周期
+   ========================================================== */
+.head-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.week-strip-card {
+  padding: 8px 10px;
+}
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.week-day-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 2px 6px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-sub);
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.week-day-btn.active {
+  background: var(--clay);
+  border-color: var(--border);
+  color: #fff8f0;
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+.week-day-btn .wd-lbl {
+  font-size: 10px;
+  font-weight: 700;
+}
+.week-day-btn .wd-num {
+  font-size: 14px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.week-day-btn .wd-dot {
+  width: 5px;
+  height: 5px;
+  background: transparent;
+}
+.week-day-btn.has-todo .wd-dot {
+  background: var(--clay);
+}
+.week-day-btn.active.has-todo .wd-dot {
+  background: #fff8f0;
+}
+
+.finance-overview-card {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.finance-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  align-items: end;
+  height: 84px;
+  padding-top: 8px;
+}
+.fin-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  height: 100%;
+}
+.fin-pair {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 60px;
+}
+.fin-bar {
+  width: 8px;
+  min-height: 2px;
+  border: 1.5px solid var(--border);
+}
+.fin-bar.exp { background: var(--clay); }
+.fin-bar.inc { background: #5a8a73; }
+.fin-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+.cat-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 2px dashed var(--border);
+}
+.cat-row {
+  display: grid;
+  grid-template-columns: 42px 1fr 64px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.cat-track {
+  height: 8px;
+  background: var(--surface-inner);
+  border: 1.5px solid var(--border);
+}
+.cat-fill {
+  height: 100%;
+  background: var(--clay);
+}
+.cat-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-sub);
+}
+
+.sleep-cycle-tip {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--clay-dark);
+  background: var(--amber-soft);
+  border: 1.5px solid var(--border);
+  padding: 5px 10px;
+}
+.sleep-quality-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-sub);
+  padding-top: 4px;
+}
+.sleep-bars-wrap {
+  position: relative;
+  margin-top: 8px;
+}
+.sleep-goal-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 16px;
+  border-top: 1.5px dashed var(--clay);
+  pointer-events: none;
+  opacity: 0.7;
+}
+.sleep-goal-line span {
+  position: absolute;
+  right: 0;
+  top: -14px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--clay-dark);
+}
+.sleep-stats-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-sub);
+  padding-top: 8px;
+  margin-top: 6px;
+  border-top: 1.5px dashed var(--border);
+}
+.sleep-q-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--clay-dark);
+  background: var(--amber-soft);
+  border: 1.5px solid var(--border);
+  padding: 1px 6px;
+  margin-left: 6px;
+}
+
+/* 首次余额轻引导卡片 */
+.init-balance-card {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--amber-soft);
+}
+.init-bal-head {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--clay-dark);
+}
+.init-bal-sel {
+  height: 36px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 6px;
+  flex-shrink: 0;
+}
+
+/* 精致小巧的按键按压微反馈（仅 :active 触发，不干扰滑动） */
+.px-btn,
+.chip,
+.week-day-btn,
+.hud-tile,
+.nav-btn,
+.top-icon-btn {
+  transition: transform 0.14s var(--ease-soft), box-shadow 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+.px-btn:active,
+.chip:active,
+.week-day-btn:active,
+.top-icon-btn:active {
+  transform: translateY(1px) scale(0.96);
+}
+.hud-tile:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: inset 0 2px 0 var(--bevel-hi), 1px 1px 0 var(--shadow);
+}
+#q-dob-selects select {
+  height: 40px;
+  line-height: 36px;
+  border-width: 2px;
+  background-color: var(--surface-inner);
+}
+
+/* 碎碎念：近 28 天像素记忆格（Year in Pixels） */
+.diary-pixels-card {
+  padding: 10px 12px;
+}
+.diary-pixels-grid {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+.px-day-cell {
+  aspect-ratio: 1;
+  border: 1.5px solid var(--border);
+  background: var(--surface-inner);
+  padding: 0;
+  opacity: 0.65;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+.px-day-cell.filled { opacity: 1; }
+.px-day-cell.tag-随记 { background: var(--clay); }
+.px-day-cell.tag-灵感 { background: #5a8a73; }
+.px-day-cell.tag-开心 { background: #e0aa3e; }
+.px-day-cell.tag-吐槽 { background: #8c7b70; }
+.px-day-cell.selected {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  transform: scale(1.1);
+}
+.debt-settle-btn {
+  border: 2px solid var(--border);
+  background: var(--amber-soft);
+  color: var(--clay-dark);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  flex-shrink: 0;
+}
+
+/* 自动昼夜柔和过渡 */
+body,
+.phone-app,
+.cover-overlay,
+.onboard-overlay,
+.bottom-nav,
+.px-card,
+.top-banner {
+  transition: background-color 0.55s ease, color 0.55s ease, border-color 0.55s ease;
 }

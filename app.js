@@ -12,10 +12,10 @@
 
   const TIER_LABEL = { main: "主线", side: "支线", daily: "日常" };
   const CAT_LABEL = {
-    cash: "随身现金",
-    invest: "长期宝库",
-    other: "其他物资",
-    debt: "待还账单",
+    cash: "微信 / 支付宝",
+    other: "银行卡",
+    invest: "存款 / 理财",
+    debt: "待还 / 借款",
   };
   const VOL_GAIN = { low: 0.42, mid: 0.78, high: 1.05 };
 
@@ -165,9 +165,44 @@
       } else if (type === "nav") {
         const notes = { home: 349.23, quests: 392.0, assets: 440.0, diary: 523.25, modules: 587.33 };
         warmTone(notes[detail] || 440.0, 0, 0.3, 0.42, 0.024);
+      } else if (type === "tile") {
+        // 首页 4 张功能卡片各自专属舒缓音效
+        if (detail === "assets") {
+          warmTone(392.0, 0, 0.28, 0.3, 0.024);
+          warmTone(523.25, 0.14, 0.38, 0.26, 0.028);
+        } else if (detail === "diary") {
+          warmTone(329.63, 0, 0.34, 0.32, 0.026);
+          warmTone(440.0, 0.15, 0.36, 0.22, 0.032);
+        } else if (detail === "quests") {
+          warmTone(440.0, 0, 0.22, 0.32, 0.018);
+        } else if (detail === "sleepStart") {
+          warmTone(349.23, 0, 0.42, 0.28, 0.032);
+          warmTone(261.63, 0.16, 0.56, 0.26, 0.036);
+        } else if (detail === "sleepWake") {
+          warmTone(261.63, 0, 0.32, 0.28, 0.028);
+          warmTone(349.23, 0.14, 0.38, 0.28, 0.028);
+          warmTone(440.0, 0.28, 0.52, 0.26, 0.032);
+        } else {
+          warmTone(392.0, 0, 0.28, 0.3, 0.024);
+        }
       } else if (type === "mood") {
-        const mNotes = { smile: 523.25, calm: 440.0, tired: 349.23, lazy: 392.0 };
-        warmTone(mNotes[detail] || 440.0, 0, 0.36, 0.44, 0.028);
+        // 四种心情各自专属情绪乐句，对应人物表情变化
+        if (detail === "smile") {
+          warmTone(440.0, 0, 0.2, 0.36, 0.018);
+          warmTone(523.25, 0.075, 0.22, 0.36, 0.018);
+          warmTone(659.25, 0.15, 0.34, 0.36, 0.022);
+        } else if (detail === "calm") {
+          warmTone(349.23, 0, 0.42, 0.34, 0.032);
+          warmTone(523.25, 0.14, 0.56, 0.3, 0.036);
+        } else if (detail === "tired") {
+          warmTone(392.0, 0, 0.28, 0.3, 0.028);
+          warmTone(329.63, 0.11, 0.32, 0.28, 0.03);
+          warmTone(293.66, 0.22, 0.46, 0.26, 0.034);
+        } else {
+          // lazy：懒洋洋舒缓双落
+          warmTone(440.0, 0, 0.34, 0.28, 0.03);
+          warmTone(349.23, 0.15, 0.48, 0.28, 0.034);
+        }
       } else if (type === "open") {
         warmTone(440.0, 0, 0.28, 0.4, 0.024);
       } else if (type === "close") {
@@ -193,8 +228,13 @@
         warmTone(349.23, 0, 0.72, 0.28, 0.036);
         warmTone(440.0, 0.18, 0.88, 0.28, 0.036); // F4 → A4
       } else if (type === "morphEnd") {
-        // 正式、神圣且仍保持暖木质感的 Fmaj9 落定和弦
-        // 1) 温暖低音托底（F3 + C4 开放五度，缓慢呼吸铺开）
+        // 保留原节奏与音调，仅做高频柔化（避免刺耳毛刺）
+        const endLpf = audioCtx.createBiquadFilter();
+        endLpf.type = "lowpass";
+        endLpf.frequency.value = 780;
+        endLpf.Q.value = 0.22;
+        endLpf.connect(bus);
+
         const pedalTone = (freq, start, dur, vol) => {
           const osc = audioCtx.createOscillator();
           const osc2 = audioCtx.createOscillator();
@@ -203,19 +243,18 @@
           osc2.type = "sine";
           osc.frequency.setValueAtTime(freq, now + start);
           osc2.frequency.setValueAtTime(freq, now + start);
-          osc2.detune.setValueAtTime(2.2, now + start);
+          osc2.detune.setValueAtTime(1.8, now + start);
           g.gain.setValueAtTime(0.0001, now + start);
-          g.gain.linearRampToValueAtTime(vol, now + start + 0.2);
+          g.gain.linearRampToValueAtTime(vol, now + start + 0.24);
           g.gain.exponentialRampToValueAtTime(0.0008, now + start + dur);
           osc.connect(g);
           osc2.connect(g);
-          g.connect(bus);
+          g.connect(endLpf);
           osc.start(now + start);
           osc2.start(now + start);
           osc.stop(now + start + dur + 0.08);
           osc2.stop(now + start + dur + 0.08);
         };
-        // 2) 泛光钟琴上行（轻微双音错频，营造圣洁开阔但不刺耳的余晖）
         const sacredChime = (freq, start, dur, vol) => {
           const a = audioCtx.createOscillator();
           const b = audioCtx.createOscillator();
@@ -225,25 +264,25 @@
           a.type = "sine"; b.type = "sine"; h.type = "sine";
           a.frequency.setValueAtTime(freq, now + start);
           b.frequency.setValueAtTime(freq, now + start);
-          b.detune.setValueAtTime(-1.8, now + start);
+          b.detune.setValueAtTime(-1.4, now + start);
           h.frequency.setValueAtTime(freq * 2, now + start);
-          hg.gain.setValueAtTime(0.09, now + start);
-          hg.gain.exponentialRampToValueAtTime(0.004, now + start + dur * 0.5);
+          hg.gain.setValueAtTime(0.025, now + start); // 压低泛音，消除高频刺耳感
+          hg.gain.exponentialRampToValueAtTime(0.002, now + start + dur * 0.45);
           g.gain.setValueAtTime(0.0001, now + start);
-          g.gain.linearRampToValueAtTime(vol, now + start + 0.045);
+          g.gain.linearRampToValueAtTime(vol, now + start + 0.075);
           g.gain.exponentialRampToValueAtTime(0.0008, now + start + dur);
-          a.connect(g); b.connect(g); h.connect(hg); hg.connect(g); g.connect(bus);
+          a.connect(g); b.connect(g); h.connect(hg); hg.connect(g); g.connect(endLpf);
           a.start(now + start); b.start(now + start); h.start(now + start);
           a.stop(now + start + dur + 0.08);
           b.stop(now + start + dur + 0.08);
           h.stop(now + start + dur + 0.08);
         };
-        pedalTone(174.61, 0.0, 2.7, 0.24);   // F3
-        pedalTone(261.63, 0.04, 2.6, 0.16);  // C4
-        sacredChime(349.23, 0.08, 2.2, 0.22); // F4
-        sacredChime(523.25, 0.26, 2.3, 0.20); // C5
-        sacredChime(659.25, 0.44, 2.4, 0.18); // E5
-        sacredChime(880.0,  0.64, 2.6, 0.13); // A5（点亮余韵）
+        pedalTone(174.61, 0.0, 2.7, 0.22);    // F3
+        pedalTone(261.63, 0.04, 2.6, 0.14);   // C4
+        sacredChime(349.23, 0.08, 2.2, 0.18); // F4
+        sacredChime(523.25, 0.26, 2.3, 0.15); // C5
+        sacredChime(659.25, 0.44, 2.4, 0.105); // E5（高频收敛）
+        sacredChime(880.0,  0.64, 2.6, 0.055); // A5（柔和点亮不刺耳）
       }
     } catch {
       /* 静默忽略浏览器音频限制 */
@@ -317,10 +356,12 @@
     if (!state.sound || state.bgm === false || !inDashboard || document.hidden) return;
     const bus = getAudioBus();
     if (!bus || !bgmGainNode) return;
+    const isNight = document.documentElement.getAttribute("data-theme") === "clay-night";
+    if (bgmFilterNode) bgmFilterNode.frequency.setTargetAtTime(isNight ? 680 : 860, audioCtx.currentTime, 0.4);
     const now = audioCtx.currentTime;
     bgmGainNode.gain.cancelScheduledValues(now);
     bgmGainNode.gain.setValueAtTime(Math.max(0.0001, bgmGainNode.gain.value), now);
-    bgmGainNode.gain.linearRampToValueAtTime(0.62, now + 1.6);
+    bgmGainNode.gain.linearRampToValueAtTime(isNight ? 0.46 : 0.62, now + 1.6);
     if (bgmActive) return;
     bgmActive = true;
     playBgmChord();
@@ -401,8 +442,33 @@
     const abs = Math.abs(n).toLocaleString("zh-CN", {
       maximumFractionDigits: Math.abs(n) % 1 === 0 ? 0 : 2,
     });
-    return sign ? (n > 0 ? `+${abs} G` : n < 0 ? `-${abs} G` : "0 G") : n < 0 ? `-${abs} G` : `${abs} G`;
+    return sign ? (n > 0 ? `+¥${abs}` : n < 0 ? `-¥${abs}` : "¥0") : n < 0 ? `-¥${abs}` : `¥${abs}`;
   };
+
+  function fmtSleepDuration(mins) {
+    const m = Math.max(0, Math.round(Number(mins) || 0));
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    if (h <= 0) return `${rem} 分钟`;
+    return `${h} 小时 ${String(rem).padStart(2, "0")} 分`;
+  }
+
+  function fmtClockElapsed(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function getSleepCycleSuggestions() {
+    const now = Date.now() + 15 * 60000; // 15 分钟入睡缓冲
+    const fmt = (ms) => {
+      const d = new Date(ms);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    };
+    return `现在睡，建议醒来：${fmt(now + 4 * 90 * 60000)}（4 周期） · ${fmt(now + 5 * 90 * 60000)}（5 周期）`;
+  }
 
   function calcAssets() {
     let cash = 0, invest = 0, other = 0, debt = 0;
@@ -475,8 +541,10 @@
     if (!yEl || !mEl || !dEl) return;
 
     const nowY = new Date().getFullYear();
-    yEl.innerHTML = `<option value="">年</option>` + Array.from({ length: nowY - 1939 }, (_, i) => {
-      const y = nowY - i;
+    const years = prefix === "q"
+      ? Array.from({ length: 6 }, (_, i) => nowY + i)
+      : Array.from({ length: nowY - 1939 }, (_, i) => nowY - i);
+    yEl.innerHTML = `<option value="">年</option>` + years.map((y) => {
       return `<option value="${y}">${y} 年</option>`;
     }).join("");
     mEl.innerHTML = `<option value="">月</option>` + Array.from({ length: 12 }, (_, i) => {
@@ -536,7 +604,7 @@
     });
     if (containerId === "ob-avatar-picker") {
       const mainSlot = document.getElementById("ob-avatar-main");
-      if (mainSlot) mainSlot.innerHTML = P.avatar(52, "smile", Number(selectedId) || 0);
+      if (mainSlot) mainSlot.innerHTML = P.avatar(68, "smile", Number(selectedId) || 0);
     }
   }
 
@@ -551,12 +619,23 @@
     });
     populateDobYearMonth("ob");
     populateDobYearMonth("pf");
-    renderAvatarChoices("ob-avatar-picker", 0, 48);
-    renderAvatarChoices("pf-avatar-picker", 0, 44);
+    populateDobYearMonth("q");
+    renderAvatarChoices("ob-avatar-picker", 0, 54);
+    renderAvatarChoices("pf-avatar-picker", 0, 52);
   }
 
-  function applyTheme() {
-    const t = state.theme === "clay-night" ? "clay-night" : "clay";
+  function getAutoThemeByTime() {
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    // 白天 06:30–19:00；夜间 19:00–06:30 自动切到陶土夜灯
+    return mins >= 19 * 60 || mins < 6 * 60 + 30 ? "clay-night" : "clay";
+  }
+
+  function applyTheme(notifyIfAutoNight = false) {
+    const mode = state.themeMode || "auto";
+    const prevTheme = document.documentElement.getAttribute("data-theme");
+    const t = mode === "auto" ? getAutoThemeByTime() : (mode === "clay-night" ? "clay-night" : "clay");
+    state.theme = t;
     document.documentElement.setAttribute("data-theme", t);
     document.getElementById("theme-ico").textContent = t === "clay-night" ? "☀" : "☾";
     const mt = document.querySelector('meta[name="theme-color"]');
@@ -570,9 +649,21 @@
       const isOn = state.bgm !== false;
       b.classList.toggle("active", b.dataset.bgm === (isOn ? "on" : "off"));
     });
+    document.querySelectorAll("#theme-mode-seg button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.themeMode === mode);
+    });
+    // 夜间模式自动让背景音更柔和一些
+    if (bgmGainNode && bgmFilterNode && audioCtx && bgmActive) {
+      const isNight = t === "clay-night";
+      bgmFilterNode.frequency.setTargetAtTime(isNight ? 680 : 860, audioCtx.currentTime, 0.5);
+      bgmGainNode.gain.setTargetAtTime(isNight ? 0.46 : 0.62, audioCtx.currentTime, 0.6);
+    }
+    if (notifyIfAutoNight && mode === "auto" && prevTheme && prevTheme !== t) {
+      showToast(t === "clay-night" ? "夜深了，已切换为陶土夜灯" : "天亮了，已切回暖陶米白");
+    }
   }
 
-  function switchTab(tab) {
+  function switchTab(tab, silent = false) {
     document.querySelectorAll(".view").forEach((v) => {
       v.hidden = v.dataset.tab !== tab;
       v.classList.toggle("active", v.dataset.tab === tab);
@@ -581,7 +672,7 @@
       b.classList.toggle("active", b.dataset.tab === tab);
     });
     document.getElementById("app-views").scrollTop = 0;
-    playChime("nav", tab);
+    if (!silent) playChime("nav", tab);
   }
 
   /* ---------- 实时秒钟（强化“此时此刻”感） ---------- */
@@ -595,6 +686,18 @@
       if (obTime) obTime.textContent = tPart;
       const diaryClock = document.getElementById("diary-live-clock");
       if (diaryClock) diaryClock.textContent = tPart;
+      const headerClock = document.getElementById("header-live-clock");
+      if (headerClock) headerClock.textContent = tPart;
+      if (state.sleepStartAt) {
+        const elapsedMs = Math.max(0, Date.now() - state.sleepStartAt);
+        const mins = Math.floor(elapsedMs / 60000);
+        const sv = document.getElementById("sleep-main-val");
+        if (sv) sv.textContent = mins < 60 ? `${mins} 分钟` : fmtSleepDuration(mins);
+        const stEl = document.getElementById("sleep-hero-timer");
+        if (stEl) stEl.textContent = `已睡 ${fmtClockElapsed(elapsedMs)}`;
+      }
+      const cycEl = document.getElementById("sleep-cycle-tip");
+      if (cycEl && !state.sleepStartAt) cycEl.textContent = getSleepCycleSuggestions();
       const sinceBox = document.getElementById("profile-since-box");
       if (sinceBox && state.startedAt && !document.getElementById("modal-profile").hidden) {
         sinceBox.textContent = `始于 ${state.startedAt} · 已相伴 ${D.elapsedSince(state.startedAt)}`;
@@ -612,7 +715,8 @@
     document.getElementById("header-streak").textContent = `第 ${dayNum} 天`;
     document.getElementById("diary-streak").textContent = `第 ${dayNum} 天`;
 
-    document.getElementById("first-tip-bar").hidden = !state.onboarded || Boolean(state.firstTipDismissed);
+    const ftb = document.getElementById("first-tip-bar");
+    if (ftb) ftb.hidden = !state.onboarded || Boolean(state.firstTipDismissed);
 
     const mood = MOODS[state.mood] ? state.mood : "smile";
     document.getElementById("camp-avatar").innerHTML = P.avatar(44, mood, state.profile.avatarId || 0);
@@ -632,32 +736,15 @@
     document.getElementById("speech-speaker").textContent = MOODS[mood].label;
     document.getElementById("speech-text").textContent = text;
 
-    // 角色卡（有填才显示，没填保持清爽空白）
-    const p = state.profile;
-    const { age, yearProgress } = D.calcAge(p.birthday);
-    document.getElementById("profile-lv").textContent = age !== null ? `Lv.${age}` : "未填";
-    document.getElementById("birthday-bar-fill").style.width = age !== null ? `${yearProgress}%` : "0%";
-    const hasW = p.weight !== "" && p.weight !== null && p.weight !== undefined;
-    const hasH = p.height !== "" && p.height !== null && p.height !== undefined;
-    document.getElementById("profile-weight").textContent = hasW ? `${Number(p.weight).toFixed(1)} kg` : "--";
-    if (hasH && hasW) {
-      const hm = Number(p.height) / 100;
-      const bmi = Number(p.weight) / (hm * hm);
-      document.getElementById("profile-sub").textContent = `${p.height} cm · ${bmiWord(bmi)}`;
-    } else if (hasH) {
-      document.getElementById("profile-sub").textContent = `${p.height} cm`;
-    } else {
-      document.getElementById("profile-sub").textContent = age !== null ? "点击补充身高体重" : "点击补充档案";
-    }
-
-    // 行囊卡
+    // 钱袋卡（直观显示净资产 / 总资产 / 待还）
     const hasAssets = state.assets.length > 0;
     const { gross, debt, net } = calcAssets();
     const prev = getPrevSnapshot();
-    document.getElementById("asset-net-value").textContent = hasAssets ? fmtG(net) : "--";
-    document.getElementById("asset-summary-foot").textContent = hasAssets ? `持有 ${fmtG(gross)}` : "点击记录第一笔";
-    document.getElementById("asset-hero-net").textContent = hasAssets ? fmtG(net) : "--";
-    document.getElementById("asset-hero-sub").textContent = hasAssets ? `持有 ${fmtG(gross)} · 待还 ${fmtG(debt)}` : "还没有记录资产";
+    const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setText("asset-net-value", hasAssets ? fmtG(net) : "--");
+    setText("asset-summary-foot", hasAssets ? `总资产 ${fmtG(gross)} · 待还 ${fmtG(debt)}` : "总资产 ¥0 · 待还 ¥0");
+    setText("asset-hero-net", hasAssets ? fmtG(net) : "--");
+    setText("asset-hero-sub", hasAssets ? `总资产 ${fmtG(gross)} · 待还 ${fmtG(debt)}` : "总资产 ¥0 · 待还 ¥0");
 
     let dc = "delta-chip neutral", dt = hasAssets ? "待对比" : "空";
     if (hasAssets && prev && typeof prev.netAssets === "number") {
@@ -666,45 +753,62 @@
       else if (diff < 0) { dc = "delta-chip down"; dt = `${fmtG(diff, true)} ↓`; }
       else dt = "持平";
     }
-    const p1 = document.getElementById("asset-delta-pill");
-    const p2 = document.getElementById("asset-hero-delta");
-    p1.className = p2.className = dc;
-    p1.textContent = p2.textContent = dt;
+    ["asset-delta-pill", "asset-hero-delta"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) { el.className = dc; el.textContent = dt; }
+    });
 
-    // 关卡卡
-    const w7 = notices.filter((i) => i.days <= 7);
-    const rb = document.getElementById("radar-count-badge");
-    if (!w7.length) { rb.className = "badge-tag ok"; rb.textContent = "清闲"; }
-    else if (w7.some((i) => i.days <= 2)) { rb.className = "badge-tag danger"; rb.textContent = `${w7.length} 急`; }
-    else { rb.className = "badge-tag warn"; rb.textContent = `${w7.length} 近`; }
+    // 碎碎念卡（零刻意文案）
+    const pureNotes = (state.changelog || []).filter((l) => l.type === "note" && !l.system);
+    const latestNote = pureNotes[0];
+    setText("diary-count-badge", `${pureNotes.length} 条`);
+    setText("home-diary-latest", latestNote ? (latestNote.tag ? `#${latestNote.tag}` : "已记下") : "暂无记录");
+    setText("home-diary-foot", latestNote ? latestNote.summary : "");
 
-    if (notices[0]) {
-      const n = notices[0];
-      document.getElementById("next-deadline-days").textContent =
-        n.days < 0 ? `逾期${Math.abs(n.days)}天` : n.days === 0 ? "今天" : `${n.days} 天后`;
-      document.getElementById("next-deadline-title").textContent = n.title;
+    // 今日待办卡（联动今天 + 提前提醒窗口内即将到期的待办）
+    const todayStr = D.todayStr();
+    const todayTodos = state.quests.filter((q) => (q.dueDate || todayStr) === todayStr);
+    const upcomingRemind = state.quests.filter((q) => {
+      if (q.done || !q.dueDate || q.dueDate <= todayStr) return false;
+      const days = D.daysFromToday(q.dueDate);
+      return days !== null && days > 0 && days <= Number(q.remindDays || 0);
+    });
+    const tot = todayTodos.length;
+    const done = todayTodos.filter((q) => q.done).length;
+    const avg = tot > 0 ? Math.round((done / tot) * 100) : 0;
+    const left = tot - done;
+    setText("progress-ratio", `${done} / ${tot}`);
+    const pBar = document.getElementById("progress-bar-fill");
+    if (pBar) pBar.style.width = `${avg}%`;
+    setText("progress-tier-hint", upcomingRemind.length > 0 ? `${upcomingRemind.length} 即将` : tot === 0 ? "清闲" : left > 0 ? `剩 ${left}` : "完成");
+    if (upcomingRemind[0]) {
+      const d = D.daysFromToday(upcomingRemind[0].dueDate);
+      setText("progress-foot", `${d === 1 ? "明天" : d + "天后"}：${upcomingRemind[0].title}`);
     } else {
-      document.getElementById("next-deadline-days").textContent = "--";
-      document.getElementById("next-deadline-title").textContent = "暂无待办节点";
+      setText("progress-foot", tot === 0 ? "今天暂无安排" : `已完成 ${avg}%`);
     }
 
-    // 修炼卡
-    const tot = state.quests.length;
-    const done = state.quests.filter((q) => q.done).length;
-    const avg = tot > 0 ? Math.round(state.quests.reduce((s, q) => s + (q.done ? 100 : Number(q.progress) || 0), 0) / tot) : 0;
-    const ml = state.quests.filter((q) => q.tier === "main" && !q.done).length;
-    document.getElementById("progress-ratio").textContent = `${done} / ${tot}`;
-    document.getElementById("progress-bar-fill").style.width = `${avg}%`;
-    document.getElementById("progress-tier-hint").textContent = tot === 0 ? "空" : ml > 0 ? `${ml} 主线` : "通关!";
-    document.getElementById("progress-foot").textContent = tot === 0 ? "还没有委托" : `总进度 ${avg}%`;
+    // 睡眠卡（完整中文单位）
+    const sleepTile = document.getElementById("tile-sleep");
+    const sleepBadge = document.getElementById("sleep-state-badge");
+    if (sleepTile) sleepTile.classList.toggle("sleeping", Boolean(state.sleepStartAt));
+    if (state.sleepStartAt) {
+      const mins = Math.max(0, Math.floor((Date.now() - state.sleepStartAt) / 60000));
+      const st = new Date(state.sleepStartAt);
+      const hhmm = `${String(st.getHours()).padStart(2, "0")}:${String(st.getMinutes()).padStart(2, "0")}`;
+      if (sleepBadge) { sleepBadge.className = "badge-tag warn"; sleepBadge.textContent = "睡眠中"; }
+      setText("sleep-main-val", mins < 60 ? `${mins} 分钟` : fmtSleepDuration(mins));
+      setText("sleep-sub-foot", `始于 ${hhmm} · 醒来再点`);
+    } else {
+      const last = (state.sleepLogs || [])[0];
+      if (sleepBadge) { sleepBadge.className = "badge-tag ok"; sleepBadge.textContent = last ? "已记" : "清醒"; }
+      setText("sleep-main-val", last ? fmtSleepDuration(last.mins) : "--");
+      setText("sleep-sub-foot", last ? `上次醒于 ${last.wakeTime}` : "睡前点一下开始");
+    }
 
     // 起点时间戳
-    document.getElementById("home-since-note").textContent = state.startedAt
-      ? `始于 ${state.startedAt}`
-      : "点击任意卡片或底部导航进入详页";
-    document.getElementById("diary-since-sub").textContent = state.startedAt
-      ? `起点：${state.startedAt}`
-      : "记录精确到分秒的每一刻";
+    setText("home-since-note", state.startedAt ? `始于 ${state.startedAt}` : "");
+    setText("diary-since-sub", state.startedAt ? `始于 ${state.startedAt}` : "");
   }
 
   function noticeHtml(item) {
@@ -718,51 +822,262 @@
   }
 
   function renderRadarList() {
+    const el = document.getElementById("radar-list");
+    if (!el) return;
     let items = collectNotices();
     if (radarRange !== "all") items = items.filter((i) => i.days <= Number(radarRange));
-    document.getElementById("radar-list").innerHTML = items.length
+    el.innerHTML = items.length
       ? items.map(noticeHtml).join("")
-      : `<div class="empty-tip">这里还空着，点右上角「+ 添加」记下要盯住的日子。</div>`;
+      : `<div class="empty-tip">这里还空着。</div>`;
+  }
+
+  let selectedTodoDate = D.todayStr();
+  let financePeriod = "week";
+  let txType = "expense";
+  let txCat = "餐饮";
+  let noteTag = "随记";
+
+  function isoOffset(days) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function renderWeekStrip() {
+    const strip = document.getElementById("todo-week-strip");
+    if (!strip) return;
+    const wkNames = ["日", "一", "二", "三", "四", "五", "六"];
+    const today = D.todayStr();
+    const cells = [];
+    for (let i = 0; i < 7; i++) {
+      const dateStr = isoOffset(i);
+      const d = new Date(dateStr + "T00:00:00");
+      const hasTodo = state.quests.some((q) => !q.done && (q.dueDate || today) === dateStr);
+      const active = selectedTodoDate === dateStr;
+      cells.push(`<button type="button" class="week-day-btn ${active ? "active" : ""} ${hasTodo ? "has-todo" : ""}" data-todo-date="${dateStr}"><span class="wd-lbl">${i === 0 ? "今" : wkNames[d.getDay()]}</span><span class="wd-num">${d.getDate()}</span><span class="wd-dot"></span></button>`);
+    }
+    strip.innerHTML = cells.join("");
+    const sub = document.getElementById("todo-date-sub");
+    if (sub) sub.textContent = selectedTodoDate === today ? `今天 · ${D.formatShort(selectedTodoDate)}` : D.formatShort(selectedTodoDate);
   }
 
   function renderQuestList() {
-    const ord = { main: 0, side: 1, daily: 2 };
+    renderWeekStrip();
+    const el = document.getElementById("quest-list");
+    if (!el) return;
+    const today = D.todayStr();
     const list = state.quests
-      .filter((q) => questFilter === "all" || q.tier === questFilter)
-      .sort((a, b) =>
-        a.done !== b.done ? (a.done ? 1 : -1) : ord[a.tier] !== ord[b.tier] ? ord[a.tier] - ord[b.tier] : (D.daysFromToday(a.dueDate) ?? 9999) - (D.daysFromToday(b.dueDate) ?? 9999)
-      );
-    document.getElementById("quest-list").innerHTML = list.length
+      .filter((q) => (q.dueDate || today) === selectedTodoDate)
+      .sort((a, b) => (a.done === b.done ? 0 : a.done ? 1 : -1));
+    el.innerHTML = list.length
       ? list.map((q) => {
-          const pct = q.done ? 100 : Number(q.progress) || 0;
-          const parts = [];
-          if (q.dueDate) parts.push(D.formatShort(q.dueDate));
-          if (Number(q.assetImpact) !== 0) parts.push(fmtG(q.assetImpact, true));
-          if (q.tag) parts.push(q.tag);
-          return `<div class="quest-row ${q.done ? "done" : ""}" data-id="${esc(q.id)}"><div class="quest-top"><button type="button" class="px-check ${q.done ? "checked" : ""}" data-action="toggle" aria-label="完成">${q.done ? "✓" : ""}</button><div class="quest-name-wrap" data-action="edit"><div class="quest-name">${esc(q.title)}</div>${parts.length ? `<div class="quest-sub">${esc(parts.join(" · "))}</div>` : ""}</div><span class="tier-tag ${q.tier}">${TIER_LABEL[q.tier]}</span></div><div class="quest-slide-row"><input type="range" class="px-slider" min="0" max="100" step="5" value="${pct}" data-action="slide"/><span class="pct-txt">${pct}%</span></div></div>`;
+          const meta = q.tag ? `<div class="quest-sub">${esc(q.tag)}</div>` : "";
+          return `<div class="quest-row ${q.done ? "done" : ""}" data-id="${esc(q.id)}"><div class="quest-top"><button type="button" class="px-check ${q.done ? "checked" : ""}" data-action="toggle" aria-label="完成">${q.done ? "✓" : ""}</button><div class="quest-name-wrap" data-action="edit"><div class="quest-name">${esc(q.title)}</div>${meta}</div><button type="button" class="mini-del-btn" data-action="del" aria-label="删除">×</button></div></div>`;
         }).join("")
-      : `<div class="empty-tip">委托栏还是空的，点右上角「+ 添加」写下第一件事。</div>`;
+      : `<div class="empty-tip">${selectedTodoDate === today ? "今天还没安排，在上面写一件吧" : "这一天目前空着"}</div>`;
   }
+
+  function renderFinanceOverview() {
+    const barsEl = document.getElementById("finance-bars");
+    const catEl = document.getElementById("finance-cat-breakdown");
+    if (!barsEl || !catEl) return;
+    const txs = state.transactions || [];
+    const today = D.todayStr();
+
+    // 柱状图（本周 7 天 / 本月近 4 周）
+    const buckets = [];
+    if (financePeriod === "week") {
+      for (let i = 6; i >= 0; i--) {
+        const key = isoOffset(-i);
+        const d = new Date(key + "T00:00:00");
+        const dayTx = txs.filter((t) => t.date === key);
+        buckets.push({
+          lbl: `${d.getDate()}`,
+          exp: dayTx.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount || 0), 0),
+          inc: dayTx.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount || 0), 0),
+        });
+      }
+    } else {
+      const mPrefix = today.slice(0, 7);
+      for (let w = 0; w < 4; w++) {
+        const lo = w * 7 + 1, hi = w === 3 ? 31 : (w + 1) * 7;
+        const wTx = txs.filter((t) => {
+          if (!(t.date || "").startsWith(mPrefix)) return false;
+          const day = Number(t.date.slice(8, 10));
+          return day >= lo && day <= hi;
+        });
+        buckets.push({
+          lbl: `第${w + 1}周`,
+          exp: wTx.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount || 0), 0),
+          inc: wTx.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount || 0), 0),
+        });
+      }
+    }
+    const maxV = Math.max(100, ...buckets.map((b) => Math.max(b.exp, b.inc)));
+    barsEl.innerHTML = buckets.map((b) => {
+      const eh = b.exp ? Math.max(4, Math.round((b.exp / maxV) * 56)) : 2;
+      const ih = b.inc ? Math.max(4, Math.round((b.inc / maxV) * 56)) : 2;
+      return `<div class="fin-col"><div class="fin-pair"><div class="fin-bar inc" style="height:${ih}px" title="收入 ¥${b.inc}"></div><div class="fin-bar exp" style="height:${eh}px" title="支出 ¥${b.exp}"></div></div><span class="fin-lbl">${b.lbl}</span></div>`;
+    }).join("");
+
+    // 支出分类占比
+    const scopeTx = financePeriod === "week"
+      ? txs.filter((t) => t.date >= isoOffset(-6) && t.type === "expense")
+      : txs.filter((t) => (t.date || "").startsWith(today.slice(0, 7)) && t.type === "expense");
+    const totalExp = scopeTx.reduce((s, t) => s + Number(t.amount || 0), 0);
+    const byCat = {};
+    scopeTx.forEach((t) => { byCat[t.category || "其他"] = (byCat[t.category || "其他"] || 0) + Number(t.amount || 0); });
+    const rows = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    catEl.innerHTML = rows.length
+      ? rows.map(([cat, v]) => `<div class="cat-row"><span>${esc(cat)}</span><div class="cat-track"><div class="cat-fill" style="width:${Math.round((v / Math.max(1, totalExp)) * 100)}%"></div></div><span class="cat-val">¥${v.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}</span></div>`).join("")
+      : `<div class="empty-tip" style="padding:8px 0;">这个时段还没有支出记录</div>`;
+  }
+
+  let selectedDiaryDate = "";
+  let diaryTagFilter = "all";
 
   function renderAssets() {
     const { cash, invest, other, gross } = calcAssets();
-    document.getElementById("asset-bar").innerHTML = gross > 0
+    const bar = document.getElementById("asset-bar");
+    if (bar) bar.innerHTML = gross > 0
       ? [
           cash > 0 ? `<div class="seg-cash" style="width:${(cash / gross) * 100}%"></div>` : "",
           invest > 0 ? `<div class="seg-invest" style="width:${(invest / gross) * 100}%"></div>` : "",
           other > 0 ? `<div class="seg-other" style="width:${(other / gross) * 100}%"></div>` : "",
         ].join("")
       : "";
-    document.getElementById("asset-list").innerHTML = state.assets.length
-      ? state.assets.map((a) => `<div class="asset-item" data-id="${esc(a.id)}"><span class="asset-sq ${a.category}"></span><div><div class="asset-title">${esc(a.name)}</div><div class="asset-sub">${CAT_LABEL[a.category] || "其他"}</div></div><div class="asset-val ${a.category === "debt" ? "debt" : ""}">${a.category === "debt" ? "-" : ""}${fmtG(a.amount)}</div></div>`).join("")
-      : `<div class="empty-tip">行囊还空着，点右上角「+ 记一笔」添加。</div>`;
+    const monthPrefix = D.todayStr().slice(0, 7);
+    const txs = state.transactions || [];
+    let mIn = 0, mOut = 0;
+    txs.filter((t) => (t.date || "").startsWith(monthPrefix)).forEach((t) => {
+      if (t.type === "income") mIn += Number(t.amount) || 0;
+      else mOut += Number(t.amount) || 0;
+    });
+    const miEl = document.getElementById("month-income");
+    const moEl = document.getElementById("month-expense");
+    if (miEl) miEl.textContent = `¥${mIn.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}`;
+    if (moEl) moEl.textContent = `¥${mOut.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}`;
+    renderFinanceOverview();
+
+    const regularAssets = state.assets.filter((a) => a.category !== "debt");
+    const debtAssets = state.assets.filter((a) => a.category === "debt");
+    const initCard = document.getElementById("init-balance-card");
+    if (initCard) initCard.hidden = state.assets.length > 0;
+
+    const al = document.getElementById("asset-list");
+    if (al) al.innerHTML = regularAssets.length
+      ? regularAssets.map((a) => `<div class="asset-item" data-id="${esc(a.id)}"><span class="asset-sq ${a.category}"></span><div><div class="asset-title">${esc(CAT_LABEL[a.category] || a.name)}</div></div><div class="asset-val">${fmtG(a.amount)}</div></div>`).join("")
+      : ``;
+
+    const dh = document.getElementById("debt-section-head");
+    const dl = document.getElementById("debt-list");
+    if (dh) dh.hidden = debtAssets.length === 0;
+    if (dl) dl.innerHTML = debtAssets.length
+      ? debtAssets.map((a) => `<div class="asset-item" data-id="${esc(a.id)}"><span class="asset-sq debt"></span><div><div class="asset-title">${esc(CAT_LABEL.debt)}</div></div><div style="display:flex;align-items:center;gap:8px;"><span class="asset-val debt">-${fmtG(a.amount)}</span><button type="button" class="debt-settle-btn" data-settle-debt="${esc(a.id)}">结清</button></div></div>`).join("")
+      : ``;
+
+    const tl = document.getElementById("tx-list");
+    if (tl) tl.innerHTML = txs.length
+      ? txs.slice(0, 30).map((t) => `<div class="tx-item" data-tx-id="${esc(t.id)}"><div class="tx-item-main"><span class="tx-item-title">${esc(t.category || "收支")}</span><span class="tx-item-meta">${esc(t.timestamp || t.date || "")}</span></div><div style="display:flex;align-items:center;gap:6px;"><span class="tx-item-val ${t.type}">${t.type === "income" ? "+¥" : "-¥"}${Number(t.amount || 0).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}</span><button type="button" class="mini-del-btn" data-tx-del="${esc(t.id)}" aria-label="删除">×</button></div></div>`).join("")
+      : `<div class="empty-tip">还没有流水，在上面输金额点「记下」就能秒记。</div>`;
   }
 
   function renderDiary() {
-    const logs = [...(state.changelog || [])];
-    document.getElementById("changelog-list").innerHTML = logs.length
-      ? logs.map((l) => `<div class="diary-entry ${l.type === "note" ? "note" : ""}"><div class="diary-head"><span class="diary-kind">${esc(l.title || "日记")}</span><span>${esc(l.timestamp || D.formatShort(l.date))}</span></div><div class="diary-text">${esc(l.summary)}</div>${l.diffs && l.diffs.length ? `<div class="diff-row">${l.diffs.map((d) => `<span class="diff-tag ${d.kind || ""}">${esc(d.label)}</span>`).join("")}</div>` : ""}</div>`).join("")
-      : `<div class="empty-tip">完成建档后，这里会生成你的第 0 篇日记。</div>`;
+    const el = document.getElementById("changelog-list");
+    const pxEl = document.getElementById("diary-pixels");
+    const hintEl = document.getElementById("diary-filter-hint");
+    const allNotes = (state.changelog || []).filter((l) => l.type === "note" && !l.system);
+
+    if (pxEl) {
+      const cells = [];
+      for (let i = 27; i >= 0; i--) {
+        const key = isoOffset(-i);
+        const match = allNotes.find((n) => n.date === key);
+        const cls = match ? `filled tag-${match.tag || "随记"}` : "";
+        const sel = selectedDiaryDate === key ? "selected" : "";
+        cells.push(`<button type="button" class="px-day-cell ${cls} ${sel}" data-px-date="${key}" title="${key}" aria-label="${key}"></button>`);
+      }
+      pxEl.innerHTML = cells.join("");
+    }
+    if (hintEl) {
+      hintEl.textContent = selectedDiaryDate ? D.formatShort(selectedDiaryDate) : diaryTagFilter === "all" ? "全部" : `#${diaryTagFilter}`;
+    }
+
+    if (!el) return;
+    const notes = allNotes.filter((l) => {
+      if (selectedDiaryDate && l.date !== selectedDiaryDate) return false;
+      if (diaryTagFilter !== "all" && (l.tag || "随记") !== diaryTagFilter) return false;
+      return true;
+    });
+    el.innerHTML = notes.length
+      ? notes.map((l) => `<div class="diary-entry note" data-note-id="${esc(l.id)}"><div class="diary-head"><span>${l.tag ? `<span class="note-tag-pill">#${esc(l.tag)}</span>` : ""}<span>${esc(l.timestamp || D.formatShort(l.date))}</span></span><button type="button" class="mini-del-btn" data-note-del="${esc(l.id)}" aria-label="删除">×</button></div><div class="diary-text">${esc(l.summary)}</div></div>`).join("")
+      : `<div class="empty-tip">暂无记录</div>`;
+  }
+
+  function renderSleepView() {
+    const statusEl = document.getElementById("sleep-hero-status");
+    const timerEl = document.getElementById("sleep-hero-timer");
+    const cycEl = document.getElementById("sleep-cycle-tip");
+    const btnEl = document.getElementById("btn-sleep-toggle");
+    const logs = state.sleepLogs || [];
+
+    if (state.sleepStartAt) {
+      const elapsedMs = Math.max(0, Date.now() - state.sleepStartAt);
+      const st = new Date(state.sleepStartAt);
+      const hhmm = `${String(st.getHours()).padStart(2, "0")}:${String(st.getMinutes()).padStart(2, "0")}`;
+      if (statusEl) statusEl.textContent = `睡眠中 · 始于 ${hhmm}`;
+      if (timerEl) timerEl.textContent = `已睡 ${fmtClockElapsed(elapsedMs)}`;
+      if (cycEl) cycEl.hidden = true;
+      if (btnEl) btnEl.textContent = "早安，结束记录";
+    } else {
+      if (statusEl) statusEl.textContent = "此刻清醒中";
+      if (timerEl) timerEl.textContent = logs[0] ? fmtSleepDuration(logs[0].mins) : "--";
+      if (cycEl) { cycEl.hidden = false; cycEl.textContent = getSleepCycleSuggestions(); }
+      if (btnEl) btnEl.textContent = "晚安，开始记录";
+    }
+
+    // 近 7 天柱状图 + 8h 虚线 + 平均/最长/最短
+    const barsEl = document.getElementById("sleep-bars");
+    const avgEl = document.getElementById("sleep-avg-badge");
+    const statsEl = document.getElementById("sleep-stats-row");
+    const recent = logs.slice(0, 7);
+    const avgMins = recent.length ? Math.round(recent.reduce((s, r) => s + (r.mins || 0), 0) / recent.length) : 0;
+    if (avgEl) avgEl.textContent = avgMins ? `平均 ${fmtSleepDuration(avgMins)}` : "暂无";
+    const sSub = document.getElementById("sleep-avg-sub");
+    if (sSub) sSub.textContent = avgMins ? `近 7 天平均 ${fmtSleepDuration(avgMins)}` : "";
+    if (statsEl) {
+      if (recent.length) {
+        const mx = Math.max(...recent.map((r) => r.mins || 0));
+        const mn = Math.min(...recent.map((r) => r.mins || 0));
+        statsEl.innerHTML = `<span>最长 ${fmtSleepDuration(mx)}</span><span>最短 ${fmtSleepDuration(mn)}</span>`;
+      } else {
+        statsEl.innerHTML = `<span>记录满 1 晚后自动统计</span>`;
+      }
+    }
+    if (barsEl) {
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const key = isoOffset(-i);
+        const d = new Date(key + "T00:00:00");
+        const mins = logs.filter((r) => r.date === key).reduce((s, r) => s + (r.mins || 0), 0);
+        days.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, mins });
+      }
+      const maxM = Math.max(540, ...days.map((d) => d.mins));
+      barsEl.innerHTML = days.map((d) => {
+        const pct = d.mins ? Math.max(10, Math.round((d.mins / maxM) * 76)) : 4;
+        return `<div class="sleep-bar-col"><div class="sleep-bar-fill ${d.mins ? "" : "empty"}" style="height:${pct}px"></div><span class="sleep-bar-lbl">${d.label}</span></div>`;
+      }).join("");
+    }
+
+    const listEl = document.getElementById("sleep-log-list");
+    if (listEl) listEl.innerHTML = logs.length
+      ? logs.slice(0, 20).map((r, idx) => {
+          const st = new Date(r.startAt);
+          const sTime = `${String(st.getHours()).padStart(2, "0")}:${String(st.getMinutes()).padStart(2, "0")}`;
+          const qTag = r.quality ? `<span class="sleep-q-pill">${esc(r.quality)}</span>` : "";
+          return `<div class="sleep-log-item"><div class="sleep-log-main"><span class="sleep-log-dur">${fmtSleepDuration(r.mins)}${qTag}</span><span class="sleep-log-meta">${esc(r.date)} · ${sTime} → ${esc(r.wakeTime)}</span></div><button type="button" class="mini-del-btn" data-sleep-del="${idx}" aria-label="删除">×</button></div>`;
+        }).join("")
+      : `<div class="empty-tip">今晚睡前点一下「晚安」，明天醒来就能看到记录。</div>`;
   }
 
   function renderModules() {
@@ -778,6 +1093,7 @@
     renderQuestList();
     renderAssets();
     renderDiary();
+    renderSleepView();
     renderModules();
   }
 
@@ -847,49 +1163,36 @@
     const [datePart, timePart] = ts.split(" ");
     const stampText = `${datePart.replace(/-/g, ".")} · ${timePart}`;
 
-    const keepTheme = state.theme || "clay";
-    const keepSound = state.sound;
-    const keepVol = state.soundVolume || "mid";
-
-    state = window.createDefaultState();
-    state.theme = keepTheme;
-    state.sound = keepSound;
-    state.soundVolume = keepVol;
+    const wasOnboarded = Boolean(state.onboarded);
+    if (!wasOnboarded) {
+      const keepTheme = state.theme || "clay";
+      const keepThemeMode = state.themeMode || "auto";
+      const keepSound = state.sound;
+      const keepBgm = state.bgm;
+      const keepVol = state.soundVolume || "mid";
+      state = window.createDefaultState();
+      state.theme = keepTheme;
+      state.themeMode = keepThemeMode;
+      state.sound = keepSound;
+      state.bgm = keepBgm;
+      state.soundVolume = keepVol;
+      state.startedAt = ts;
+    } else if (!state.startedAt) {
+      state.startedAt = ts;
+    }
     state.onboarded = true;
     state.firstTipDismissed = false;
-    state.startedAt = ts;
     state.profile = {
       name,
       avatarId: obDraft.avatarId || 0,
       birthday,
       height: Number(heightRaw),
       weight: Number(weightRaw),
-      targetWeight: "",
+      targetWeight: state.profile?.targetWeight || "",
       motto: goal,
     };
 
-    if (goal) {
-      state.quests.push({
-        id: uid("q"),
-        title: goal,
-        tier: "main",
-        dueDate: "",
-        progress: 0,
-        done: false,
-        assetImpact: 0,
-        tag: "起点",
-      });
-    }
-
-    state.changelog.unshift({
-      id: uid("log"),
-      date: datePart,
-      timestamp: ts,
-      type: "note",
-      title: "第 0 篇 · 起点",
-      summary: goal ? `${name} 写下：「${goal}」。` : `${name} 在这一刻开始记录生活。`,
-      diffs: [],
-    });
+    // 起点寄语仅保存在角色档案（state.profile.motto & state.startedAt），不自动写入待办或碎碎念
 
     saveState();
     renderAll();
@@ -903,7 +1206,7 @@
      任意输入文字 → 左到右 S 形波浪松解 → 分两拍扣成 OPTIMAL / EXPERIENCE
      → 定格保持 + 底部起点坐标 + 右下角箭头按钮进入主页
      ========================================================== */
-  function sampleGridPoints(lines, width, height, fontSize, yOffset = 0, step = 4, maxPts = 520, isTitle = false) {
+  function sampleGridPoints(lines, width, height, fontSize, yOffset = 0, step = 3, maxPts = 1100, isTitle = false) {
     const off = document.createElement("canvas");
     off.width = width;
     off.height = height;
@@ -913,20 +1216,46 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    let arr = Array.isArray(lines) ? lines : String(lines || "此刻，开始").split("\n");
-    if (!isTitle && arr.length === 1 && arr[0].length > 9) {
-      const s = arr[0];
-      const mid = Math.ceil(s.length / 2);
-      arr = [s.slice(0, mid), s.slice(mid)];
+    let arr = Array.isArray(lines) ? lines : String(lines || "此刻，开始").split("\n").map((s) => s.trim()).filter(Boolean);
+    if (!arr.length) arr = ["此刻，开始"];
+
+    // 针对用户输入按真实宽度均匀折行，避免单行过长导致字体被挤压或拉长
+    const fontFamily = `"Microsoft YaHei UI", "PingFang SC", Arial, sans-serif`;
+    if (!isTitle) {
+      const wrapped = [];
+      const maxLinePx = width * 0.78;
+      ctx.font = `900 ${fontSize}px ${fontFamily}`;
+      for (const raw of arr) {
+        if (ctx.measureText(raw).width <= maxLinePx || raw.length <= 2) {
+          wrapped.push(raw);
+          continue;
+        }
+        let line = "";
+        for (const ch of Array.from(raw)) {
+          if (line && ctx.measureText(line + ch).width > maxLinePx) {
+            wrapped.push(line);
+            line = ch;
+          } else {
+            line += ch;
+          }
+        }
+        if (line) wrapped.push(line);
+      }
+      arr = wrapped.slice(0, 3);
     }
 
-    const longest = Math.max(...arr.map((l) => l.length), 1);
-    const fSize = isTitle
-      ? Math.min(fontSize, Math.floor((width * 0.84) / (longest * 0.68)))
-      : Math.min(fontSize, Math.floor((width * 0.82) / Math.max(4.8, longest * 1.08)));
+    // 用真实像素宽度等比缩放字号，保证每个字 1:1 比例清晰舒展
+    let fSize = fontSize;
+    const targetMaxW = width * (isTitle ? 0.84 : 0.8);
+    ctx.font = `900 ${fSize}px ${fontFamily}`;
+    const widest = Math.max(...arr.map((l) => ctx.measureText(l).width), 1);
+    if (widest > targetMaxW) {
+      fSize = Math.floor(fSize * (targetMaxW / widest));
+    }
+    fSize = Math.max(isTitle ? 26 : 22, fSize);
 
-    ctx.font = `900 ${Math.max(24, fSize)}px "Microsoft YaHei UI", "PingFang SC", Arial, sans-serif`;
-    const gap = fSize * 1.24;
+    ctx.font = `900 ${fSize}px ${fontFamily}`;
+    const gap = fSize * 1.32;
     const startY = height / 2 + yOffset - ((arr.length - 1) * gap) / 2;
     arr.forEach((ln, idx) => ctx.fillText(ln, width / 2, startY + idx * gap));
 
@@ -934,12 +1263,13 @@
     const pts = [];
     for (let y = 0; y < height; y += step) {
       for (let x = 0; x < width; x += step) {
-        if (data[(y * width + x) * 4 + 3] > 118) {
+        if (data[(y * width + x) * 4 + 3] > 110) {
           pts.push({ x, y, nx: x / Math.max(1, width) });
         }
       }
     }
     if (pts.length > maxPts) {
+      // 均匀抽样保持笔画连续，避免跳行造成文字发扁发长
       const out = [];
       const stride = pts.length / maxPts;
       for (let i = 0; i < maxPts; i++) out.push(pts[Math.floor(i * stride)]);
@@ -962,20 +1292,23 @@
     enterBtn.classList.remove("show");
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = overlay.clientWidth || 390;
-    const h = overlay.clientHeight || 720;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
+    const rect = overlay.getBoundingClientRect();
+    const w = Math.round(rect.width) || 390;
+    const h = Math.round(rect.height) || 720;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const step = w < 460 ? 3 : 4;
-    const srcPts = sampleGridPoints(userText, w, h, 42, -16, step, 820, false);
+    const step = 3;
+    const srcPts = sampleGridPoints(userText, w, h, 38, -20, step, 1200, false);
 
     // 精确采样两行目标文字：微上移至 46% 视觉黄金位置，给下方时间与短句留出呼吸
-    const line1Pts = sampleGridPoints(["OPTIMAL"], w, h, 44, -68, step, 420, true)
+    const line1Pts = sampleGridPoints(["OPTIMAL"], w, h, 44, -68, step, 620, true)
       .map((p) => ({ ...p, row: 0 }));
-    const line2Pts = sampleGridPoints(["EXPERIENCE"], w, h, 44, -14, step, 560, true)
+    const line2Pts = sampleGridPoints(["EXPERIENCE"], w, h, 44, -14, step, 820, true)
       .map((p) => ({ ...p, row: 1 }));
     const dstPts = [...line1Pts, ...line2Pts];
 
@@ -1097,13 +1430,13 @@
 
   function openQuestModal(q) {
     const f = document.getElementById("form-quest");
-    document.getElementById("modal-quest-title").textContent = q ? "编辑委托" : "添加委托";
+    document.getElementById("modal-quest-title").textContent = q ? "编辑待办" : "新建待办";
     f.id.value = q ? q.id : "";
     f.title.value = q ? q.title : "";
-    f.tier.value = q ? q.tier : "main";
-    f.dueDate.value = q ? q.dueDate || "" : "";
-    f.progress.value = q ? q.progress || 0 : 0;
-    f.assetImpact.value = q && q.assetImpact ? q.assetImpact : "";
+    setDobValue("q", q ? (q.dueDate || D.todayStr()) : selectedTodoDate);
+    const rd = String(q ? (q.remindDays || 0) : 0);
+    f.remindDays.value = rd;
+    document.querySelectorAll("#quest-remind-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.remind === rd));
     f.tag.value = q ? q.tag || "" : "";
     document.getElementById("btn-delete-quest").hidden = !q;
     openModal("modal-quest");
@@ -1111,9 +1444,8 @@
 
   function openAssetModal(a) {
     const f = document.getElementById("form-asset");
-    document.getElementById("modal-asset-title").textContent = a ? "调整资产" : "记一笔资产";
+    document.getElementById("modal-asset-title").textContent = a ? "调整账户" : "添加账户";
     f.id.value = a ? a.id : "";
-    f.name.value = a ? a.name : "";
     f.category.value = a ? a.category : "cash";
     f.amount.value = a ? a.amount : "";
     document.getElementById("btn-delete-asset").hidden = !a;
@@ -1255,10 +1587,11 @@
 
   /* ---------- 绑定全部事件 ---------- */
   function bindEvents() {
-    document.getElementById("phone-app").addEventListener("pointerdown", (e) => {
-      spawnTapRipple(e);
+    // 仅在真正点击时触发波纹与音效，避免手机滑动/误触时出现弹击感
+    document.getElementById("phone-app").addEventListener("click", (e) => {
       if (e.target.closest("button,.notice-card,.asset-item,.equip-card,.mood-btn,.px-check")) {
-        if (!e.target.closest("#btn-enter-app,#ob-next,#morph-enter-btn,#btn-snapshot,#btn-snapshot-home,#btn-copy-ai,[data-action='toggle'],.nav-btn,.mood-btn,#btn-sound,#btn-theme")) {
+        spawnTapRipple(e);
+        if (!e.target.closest("#btn-enter-app,#ob-next,#ob-back,#morph-enter-btn,#btn-snapshot,#btn-snapshot-home,#btn-copy-ai,#ob-avatar-toggle,.av-choice,.vol-seg button,[data-action='toggle'],.nav-btn,.mood-btn,#btn-sound,#btn-theme,#btn-show-cover,#action-view-cover,#tile-assets,#tile-diary,#tile-quests,#tile-sleep,#camp-avatar")) {
           playChime("tap");
         }
       }
@@ -1278,12 +1611,19 @@
       cv.hidden = false;
       playChime("open");
     };
-    document.getElementById("btn-show-cover").addEventListener("click", showCover);
+    document.getElementById("btn-show-cover").addEventListener("click", () => switchTab("home"));
     document.getElementById("action-view-cover").addEventListener("click", showCover);
     document.getElementById("btn-enter-app").addEventListener("click", () => {
       const cv = document.getElementById("cover-overlay");
       playChime("enter");
-      openOnboarding();
+      // 仅本机隐私记忆：已有存档直接回到自己的营地，不清空数据
+      if (state.onboarded && state.startedAt) {
+        inDashboard = true;
+        renderAll();
+        setTimeout(() => startBgm(), 360);
+      } else {
+        openOnboarding();
+      }
       cv.classList.add("leaving");
       setTimeout(() => { cv.hidden = true; cv.classList.remove("leaving"); }, 320);
     });
@@ -1306,16 +1646,16 @@
       const btn = e.target.closest(".av-choice");
       if (!btn) return;
       obDraft.avatarId = Number(btn.dataset.char);
-      renderAvatarChoices("ob-avatar-picker", obDraft.avatarId, 48);
+      renderAvatarChoices("ob-avatar-picker", obDraft.avatarId, 54);
       setAvTray(false);
-      playChime("tap");
+      playChime("avatar");
     });
     document.getElementById("pf-avatar-picker").addEventListener("click", (e) => {
       const btn = e.target.closest(".av-choice");
       if (!btn) return;
       pfAvatarId = Number(btn.dataset.char);
-      renderAvatarChoices("pf-avatar-picker", pfAvatarId, 44);
-      playChime("tap");
+      renderAvatarChoices("pf-avatar-picker", pfAvatarId, 52);
+      playChime("avatar");
     });
 
     // 年月日三联下拉联动
@@ -1349,10 +1689,10 @@
         const dob = getDobValue("ob");
         const h = Number(document.getElementById("ob-height").value);
         const w = Number(document.getElementById("ob-weight").value);
-        if (!nm) { showToast("先填一下称呼吧"); document.getElementById("ob-name").focus(); playChime("close"); return; }
-        if (!dob) { showToast("请选好出生年 / 月 / 日"); playChime("close"); return; }
-        if (!(h >= 80 && h <= 250)) { showToast("请填写有效的身高 (cm)"); document.getElementById("ob-height").focus(); playChime("close"); return; }
-        if (!(w >= 20 && w <= 300)) { showToast("请填写有效的体重 (kg)"); document.getElementById("ob-weight").focus(); playChime("close"); return; }
+        if (!nm) { showToast("先填一下称呼吧"); document.getElementById("ob-name").focus(); playChime("warn"); return; }
+        if (!dob) { showToast("请选好出生年 / 月 / 日"); playChime("warn"); return; }
+        if (!(h >= 80 && h <= 250)) { showToast("请填写有效的身高 (cm)"); document.getElementById("ob-height").focus(); playChime("warn"); return; }
+        if (!(w >= 20 && w <= 300)) { showToast("请填写有效的体重 (kg)"); document.getElementById("ob-weight").focus(); playChime("warn"); return; }
         obStep = 2;
         renderObStep();
         playChime("nav", "quests");
@@ -1367,26 +1707,39 @@
       setTimeout(() => startBgm(), 380);
     });
 
-    // 关闭首页轻提示
-    document.getElementById("btn-dismiss-tip").addEventListener("click", () => {
+    // 关闭首页轻提示（如存在）
+    document.getElementById("btn-dismiss-tip")?.addEventListener("click", () => {
       state.firstTipDismissed = true;
       saveState();
-      document.getElementById("first-tip-bar").hidden = true;
+      const tb = document.getElementById("first-tip-bar");
+      if (tb) tb.hidden = true;
     });
 
-    // 主题 / 音效 / 三档音量
+    // 主题 / 音效 / 三档音量 / 外观自动昼夜
     document.getElementById("btn-theme").addEventListener("click", () => {
-      state.theme = state.theme === "clay-night" ? "clay" : "clay-night";
+      const next = state.theme === "clay-night" ? "clay" : "clay-night";
+      state.themeMode = next;
+      state.theme = next;
       saveState();
-      applyTheme();
-      playChime("tap");
-      showToast(state.theme === "clay-night" ? "已切到陶土夜灯" : "已切回暖陶米白");
+      applyTheme(false);
+      playChime(next === "clay-night" ? "toggleOff" : "toggleOn");
+      showToast(next === "clay-night" ? "已切到陶土夜灯" : "已切回暖陶米白");
+    });
+    document.getElementById("theme-mode-seg").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-theme-mode]");
+      if (!b) return;
+      state.themeMode = b.dataset.themeMode;
+      saveState();
+      applyTheme(false);
+      playChime(state.themeMode === "clay-night" ? "toggleOff" : "toggleOn");
+      const labels = { auto: "自动跟随时间", clay: "保持白天", "clay-night": "保持夜间" };
+      showToast(`外观模式：${labels[state.themeMode] || "自动"}`);
     });
     document.getElementById("btn-sound").addEventListener("click", () => {
       state.sound = !state.sound;
       saveState();
-      applyTheme();
-      if (state.sound) { playChime("open"); if (inDashboard) startBgm(); }
+      applyTheme(false);
+      if (state.sound) { playChime("toggleOn"); if (inDashboard) startBgm(); }
       else stopBgm(true);
       showToast(state.sound ? "音效已开启" : "已静音");
     });
@@ -1395,8 +1748,8 @@
       if (!b) return;
       state.soundVolume = b.dataset.vol;
       saveState();
-      applyTheme();
-      playChime("done");
+      applyTheme(false);
+      playChime("toggleOn");
       showToast(`音量档位：${b.textContent}`);
     });
     document.getElementById("bgm-seg").addEventListener("click", (e) => {
@@ -1404,8 +1757,8 @@
       if (!b) return;
       state.bgm = b.dataset.bgm === "on";
       saveState();
-      applyTheme();
-      playChime(state.bgm ? "open" : "close");
+      applyTheme(false);
+      playChime(state.bgm ? "toggleOn" : "toggleOff");
       if (state.bgm && inDashboard) startBgm();
       else stopBgm();
       showToast(state.bgm ? "背景轻音乐已开启" : "背景轻音乐已关闭");
@@ -1425,10 +1778,65 @@
       document.getElementById("subpanel-board").hidden = s !== "board";
       document.getElementById("subpanel-list").hidden = s !== "list";
     };
-    document.getElementById("card-profile").addEventListener("click", openProfileModal);
-    document.getElementById("tile-assets").addEventListener("click", () => switchTab("assets"));
-    document.getElementById("tile-radar").addEventListener("click", () => { switchTab("quests"); setSub("board"); });
-    document.getElementById("tile-quests").addEventListener("click", () => { switchTab("quests"); setSub("list"); });
+    const toggleSleep = () => {
+      const ts = D.nowTimestamp();
+      if (!state.sleepStartAt) {
+        state.sleepStartAt = Date.now();
+        saveState();
+        renderAll();
+        playChime("tile", "sleepStart");
+        showToast("晚安，已开始记录睡眠");
+      } else {
+        const mins = Math.max(1, Math.round((Date.now() - state.sleepStartAt) / 60000));
+        const durationText = fmtSleepDuration(mins);
+        const wakeTime = ts.split(" ")[1].slice(0, 5);
+        state.sleepLogs = state.sleepLogs || [];
+        state.sleepLogs.unshift({ startAt: state.sleepStartAt, endAt: Date.now(), mins, durationText, wakeTime, date: ts.split(" ")[0], quality: "" });
+        state.sleepStartAt = null;
+        saveState();
+        renderAll();
+        const qr = document.getElementById("sleep-quality-row");
+        if (qr) qr.hidden = false;
+        playChime("tile", "sleepWake");
+        showToast(`早安！睡了 ${durationText}`);
+      }
+    };
+
+    document.getElementById("sleep-quality-row")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sleep-q]");
+      if (!b || !(state.sleepLogs && state.sleepLogs[0])) return;
+      state.sleepLogs[0].quality = b.dataset.sleepQ;
+      saveState(); renderSleepView();
+      document.getElementById("sleep-quality-row").hidden = true;
+      playChime("tap"); showToast(`已标记：${b.dataset.sleepQ}`);
+    });
+    document.getElementById("btn-sleep-manual")?.addEventListener("click", () => {
+      const input = prompt("补记睡眠时长（小时，例如 7.5）：", "7.5");
+      const hrs = Number(input);
+      if (!(hrs > 0 && hrs <= 24)) return;
+      const mins = Math.round(hrs * 60);
+      const endAt = Date.now();
+      const startAt = endAt - mins * 60000;
+      const wD = new Date(endAt);
+      const wakeTime = `${String(wD.getHours()).padStart(2, "0")}:${String(wD.getMinutes()).padStart(2, "0")}`;
+      state.sleepLogs = state.sleepLogs || [];
+      state.sleepLogs.unshift({ startAt, endAt, mins, durationText: fmtSleepDuration(mins), wakeTime, date: D.todayStr(), quality: "补记" });
+      saveState(); renderAll(); playChime("save"); showToast(`已补记 ${fmtSleepDuration(mins)}`);
+    });
+
+    document.getElementById("camp-avatar").addEventListener("click", () => { playChime("open"); openProfileModal(); });
+    document.getElementById("tile-assets")?.addEventListener("click", () => { playChime("tile", "assets"); switchTab("assets", true); });
+    document.getElementById("tile-diary")?.addEventListener("click", () => { playChime("tile", "diary"); switchTab("diary", true); });
+    document.getElementById("tile-quests")?.addEventListener("click", () => { playChime("tile", "quests"); switchTab("quests", true); });
+    document.getElementById("tile-sleep")?.addEventListener("click", () => { playChime("tile", state.sleepStartAt ? "sleepWake" : "sleepStart"); renderSleepView(); switchTab("sleep", true); });
+    document.getElementById("btn-sleep-back")?.addEventListener("click", () => switchTab("home"));
+    document.getElementById("btn-sleep-toggle")?.addEventListener("click", toggleSleep);
+    document.getElementById("sleep-log-list")?.addEventListener("click", (e) => {
+      const del = e.target.closest("[data-sleep-del]");
+      if (!del) return;
+      state.sleepLogs.splice(Number(del.dataset.sleepDel), 1);
+      saveState(); renderAll(); playChime("delete"); showToast("已删除这条睡眠记录");
+    });
 
     // 心情
     document.getElementById("mood-btns").addEventListener("click", (e) => {
@@ -1441,87 +1849,183 @@
       showToast(`此刻：${MOODS[state.mood].label}`);
     });
 
-    document.getElementById("btn-snapshot-home").addEventListener("click", doSnapshot);
-    document.getElementById("btn-snapshot").addEventListener("click", doSnapshot);
-    document.getElementById("btn-ai-home").addEventListener("click", openAiModal);
-    document.getElementById("btn-ai-context").addEventListener("click", openAiModal);
+    document.getElementById("btn-snapshot-home")?.addEventListener("click", doSnapshot);
+    document.getElementById("btn-snapshot")?.addEventListener("click", doSnapshot);
+    document.getElementById("btn-ai-home")?.addEventListener("click", openAiModal);
+    document.getElementById("btn-ai-context")?.addEventListener("click", openAiModal);
 
-    // 告示板 / 委托
-    document.getElementById("quests-subtab").addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (b) setSub(b.dataset.sub);
-    });
-    document.getElementById("radar-filter").addEventListener("click", (e) => {
-      const b = e.target.closest("button");
+    // 待办：单周日期条 + 选中日期即看即加
+    document.getElementById("todo-week-strip")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-todo-date]");
       if (!b) return;
-      radarRange = b.dataset.range;
-      document.querySelectorAll("#radar-filter button").forEach((x) => x.classList.toggle("active", x === b));
-      renderRadarList();
-    });
-    document.getElementById("quest-filter").addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      questFilter = b.dataset.tier;
-      document.querySelectorAll("#quest-filter button").forEach((x) => x.classList.toggle("active", x === b));
+      selectedTodoDate = b.dataset.todoDate;
       renderQuestList();
+      playChime("tap");
     });
-    document.getElementById("radar-list").addEventListener("click", handleNoticeClick);
-    document.getElementById("btn-add-quest").addEventListener("click", () => openQuestModal(null));
+    ["q-dob-year", "q-dob-month"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("change", () => updateDobDays("q"));
+    });
+    document.getElementById("quest-quick-dates")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-qday]");
+      if (!b) return;
+      setDobValue("q", isoOffset(Number(b.dataset.qday)));
+      document.querySelectorAll("#quest-quick-dates .chip").forEach((c) => c.classList.toggle("active", c === b));
+    });
+    document.getElementById("quest-remind-chips")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-remind]");
+      if (!b) return;
+      const f = document.getElementById("form-quest");
+      if (f) f.remindDays.value = b.dataset.remind;
+      document.querySelectorAll("#quest-remind-chips .chip").forEach((c) => c.classList.toggle("active", c === b));
+    });
+    document.getElementById("btn-init-bal-save")?.addEventListener("click", () => {
+      const cat = document.getElementById("init-bal-cat")?.value || "cash";
+      const amt = Number(document.getElementById("init-bal-amount")?.value);
+      if (!(amt >= 0) || document.getElementById("init-bal-amount")?.value === "") return showToast("先输一下余额");
+      state.assets.push({ id: uid("a"), name: CAT_LABEL[cat] || "账户", category: cat, amount: amt });
+      saveState(); renderAll(); playChime("save"); showToast("已记录初始余额");
+    });
+    const tqi = document.getElementById("todo-quick-input");
+    const addQuickTodo = () => {
+      const title = (tqi?.value || "").trim();
+      if (!title) return;
+      state.quests.unshift({
+        id: uid("q"), title, dueDate: selectedTodoDate, done: false, tag: "",
+      });
+      if (tqi) tqi.value = "";
+      saveState(); renderAll(); playChime("save"); showToast("已加入待办");
+    };
+    document.getElementById("btn-todo-quick-add")?.addEventListener("click", addQuickTodo);
+    tqi?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addQuickTodo(); } });
+
+    // 钱袋：总览图展开 + 本周/本月切换
+    document.getElementById("btn-toggle-finance-chart")?.addEventListener("click", () => {
+      const card = document.getElementById("finance-overview-card");
+      if (!card) return;
+      card.hidden = !card.hidden;
+      if (!card.hidden) renderFinanceOverview();
+      playChime(card.hidden ? "close" : "open");
+    });
+    document.getElementById("finance-period-seg")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-period]");
+      if (!b) return;
+      financePeriod = b.dataset.period;
+      document.querySelectorAll("#finance-period-seg button").forEach((x) => x.classList.toggle("active", x === b));
+      renderFinanceOverview();
+      playChime("tap");
+    });
+    document.getElementById("btn-add-quest")?.addEventListener("click", () => openQuestModal(null));
     const ql = document.getElementById("quest-list");
-    ql.addEventListener("click", (e) => {
+    ql?.addEventListener("click", (e) => {
       const row = e.target.closest(".quest-row");
       if (!row) return;
       const q = state.quests.find((x) => x.id === row.dataset.id);
       if (!q) return;
-      if (e.target.closest("[data-action='toggle']")) {
+      if (e.target.closest("[data-action='del']")) {
+        state.quests = state.quests.filter((x) => x.id !== q.id);
+        saveState(); renderAll(); playChime("delete"); showToast("已删除");
+      } else if (e.target.closest("[data-action='toggle']")) {
         q.done = !q.done;
-        q.progress = q.done ? 100 : q.progress === 100 ? 50 : q.progress;
-        saveState();
-        renderAll();
-        if (q.done) { playChime("done"); spawnExp("+20 EXP"); showToast("完成得漂亮！"); }
+        q.progress = q.done ? 100 : 0;
+        saveState(); renderAll();
+        if (q.done) { playChime("done"); spawnExp("✓ 完成"); }
         else playChime("close");
       } else if (e.target.closest("[data-action='edit']")) openQuestModal(q);
     });
-    ql.addEventListener("input", (e) => {
-      if (e.target.dataset.action !== "slide") return;
-      const row = e.target.closest(".quest-row");
-      const q = state.quests.find((x) => x.id === row.dataset.id);
-      if (!q) return;
-      const v = Number(e.target.value);
-      q.progress = v; q.done = v >= 100;
-      row.querySelector(".pct-txt").textContent = `${v}%`;
-      row.classList.toggle("done", q.done);
-    });
-    ql.addEventListener("change", (e) => {
-      if (e.target.dataset.action !== "slide") return;
-      saveState(); renderTopAndHome();
-      if (Number(e.target.value) >= 100) { playChime("done"); spawnExp("+20 EXP"); }
-    });
 
-    // 资产
-    document.getElementById("btn-add-asset").addEventListener("click", () => openAssetModal(null));
-    document.getElementById("asset-list").addEventListener("click", (e) => {
+    // 钱袋：Cashew 秒记流水 + 账户管理
+    document.getElementById("tx-type-seg")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tx-type]");
+      if (!b) return;
+      txType = b.dataset.txType;
+      document.querySelectorAll("#tx-type-seg button").forEach((x) => x.classList.toggle("active", x === b));
+    });
+    document.getElementById("tx-cat-chips")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cat]");
+      if (!b) return;
+      txCat = b.dataset.cat;
+      document.querySelectorAll("#tx-cat-chips .chip").forEach((x) => x.classList.toggle("active", x === b));
+    });
+    const txAmt = document.getElementById("tx-amount");
+    const saveQuickTx = () => {
+      const amt = Number(txAmt?.value);
+      if (!(amt > 0)) return showToast("先输一下金额吧");
+      const ts = D.nowTimestamp();
+      state.transactions = state.transactions || [];
+      state.transactions.unshift({ id: uid("tx"), type: txType, category: txCat, amount: amt, date: ts.split(" ")[0], timestamp: ts });
+      if (txAmt) txAmt.value = "";
+      saveState(); renderAll(); playChime("save"); showToast(`已记${txType === "income" ? "收入" : "支出"} ${amt}`);
+    };
+    document.getElementById("btn-tx-save")?.addEventListener("click", saveQuickTx);
+    txAmt?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveQuickTx(); } });
+    document.getElementById("tx-list")?.addEventListener("click", (e) => {
+      const del = e.target.closest("[data-tx-del]");
+      if (!del) return;
+      state.transactions = (state.transactions || []).filter((x) => x.id !== del.dataset.txDel);
+      saveState(); renderAll(); playChime("delete"); showToast("已删除流水");
+    });
+    document.getElementById("btn-add-asset")?.addEventListener("click", () => openAssetModal(null));
+    document.getElementById("asset-list")?.addEventListener("click", (e) => {
+      const r = e.target.closest(".asset-item");
+      if (!r) return;
+      const a = state.assets.find((x) => x.id === r.dataset.id);
+      if (a) openAssetModal(a);
+    });
+    document.getElementById("debt-list")?.addEventListener("click", (e) => {
+      const settle = e.target.closest("[data-settle-debt]");
+      if (settle) {
+        const id = settle.dataset.settleDebt;
+        state.assets = state.assets.filter((x) => x.id !== id);
+        saveState(); renderAll(); playChime("done"); showToast("已结清");
+        return;
+      }
       const r = e.target.closest(".asset-item");
       if (!r) return;
       const a = state.assets.find((x) => x.id === r.dataset.id);
       if (a) openAssetModal(a);
     });
 
-    // 日记随手记
+    // 碎碎念：像素记忆格筛选 + 标签筛选
+    document.getElementById("diary-pixels")?.addEventListener("click", (e) => {
+      const c = e.target.closest("[data-px-date]");
+      if (!c) return;
+      const d = c.dataset.pxDate;
+      selectedDiaryDate = selectedDiaryDate === d ? "" : d;
+      renderDiary(); playChime("tap");
+    });
+    document.getElementById("diary-tag-filter")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-dtag]");
+      if (!b) return;
+      diaryTagFilter = b.dataset.dtag;
+      selectedDiaryDate = "";
+      document.querySelectorAll("#diary-tag-filter .chip").forEach((x) => x.classList.toggle("active", x === b));
+      renderDiary(); playChime("tap");
+    });
+
+    // 碎碎念：Memos 纯净时间轴
+    document.getElementById("note-tag-chips")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-note-tag]");
+      if (!b) return;
+      noteTag = b.dataset.noteTag;
+      document.querySelectorAll("#note-tag-chips .chip").forEach((x) => x.classList.toggle("active", x === b));
+    });
     const ni = document.getElementById("note-input");
     const sn = () => {
-      const t = ni.value.trim();
+      const t = (ni?.value || "").trim();
       if (!t) return;
       const ts = D.nowTimestamp();
-      state.changelog.unshift({ id: uid("log"), date: ts.split(" ")[0], timestamp: ts, type: "note", title: "随手记", summary: t, diffs: [] });
-      ni.value = "";
-      saveState();
-      renderDiary();
-      playChime("save");
-      showToast("已记下这一刻");
+      state.changelog.unshift({ id: uid("log"), date: ts.split(" ")[0], timestamp: ts, type: "note", tag: noteTag, title: noteTag, summary: t, diffs: [] });
+      if (ni) ni.value = "";
+      saveState(); renderAll(); playChime("save"); showToast("已发一句碎碎念");
     };
-    document.getElementById("btn-save-note").addEventListener("click", sn);
-    ni.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sn(); } });
+    document.getElementById("btn-save-note")?.addEventListener("click", sn);
+    ni?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sn(); } });
+    document.getElementById("changelog-list")?.addEventListener("click", (e) => {
+      const del = e.target.closest("[data-note-del]");
+      if (!del) return;
+      state.changelog = state.changelog.filter((x) => x.id !== del.dataset.noteDel);
+      saveState(); renderAll(); playChime("delete"); showToast("已删除");
+    });
 
     // 模块
     document.getElementById("btn-add-module").addEventListener("click", () => openModuleModal(null));
@@ -1600,23 +2104,32 @@
     });
     document.getElementById("form-quest").addEventListener("submit", (e) => {
       e.preventDefault(); const f = e.target;
-      const pr = Math.max(0, Math.min(100, Number(f.progress.value) || 0));
-      const pl = { id: f.id.value || uid("q"), title: f.title.value.trim(), tier: f.tier.value, dueDate: f.dueDate.value || "", progress: pr, done: pr >= 100, assetImpact: Number(f.assetImpact.value) || 0, tag: f.tag.value.trim() };
+      const existing = state.quests.find((x) => x.id === f.id.value);
+      const pl = {
+        id: f.id.value || uid("q"),
+        title: f.title.value.trim(),
+        dueDate: getDobValue("q") || D.todayStr(),
+        remindDays: Number(f.remindDays.value) || 0,
+        done: existing ? Boolean(existing.done) : false,
+        tag: (f.tag.value || "").trim(),
+      };
       const i = state.quests.findIndex((x) => x.id === pl.id);
       if (i >= 0) state.quests[i] = pl; else state.quests.unshift(pl);
-      saveState(); closeModal("modal-quest"); renderAll(); playChime("save"); showToast(i >= 0 ? "委托已更新" : "已添加委托");
+      selectedTodoDate = pl.dueDate;
+      saveState(); closeModal("modal-quest"); renderAll(); playChime("save"); showToast(i >= 0 ? "已更新" : "已添加待办");
     });
     document.getElementById("btn-delete-quest").addEventListener("click", () => {
       const id = document.getElementById("form-quest").id.value;
       state.quests = state.quests.filter((x) => x.id !== id);
-      saveState(); closeModal("modal-quest"); renderAll(); playChime("delete"); showToast("已丢弃委托");
+      saveState(); closeModal("modal-quest"); renderAll(); playChime("delete"); showToast("已删除");
     });
     document.getElementById("form-asset").addEventListener("submit", (e) => {
       e.preventDefault(); const f = e.target;
-      const pl = { id: f.id.value || uid("a"), name: f.name.value.trim(), category: f.category.value, amount: Math.max(0, Number(f.amount.value) || 0) };
+      const cat = f.category.value;
+      const pl = { id: f.id.value || uid("a"), name: CAT_LABEL[cat] || "账户", category: cat, amount: Math.max(0, Number(f.amount.value) || 0) };
       const i = state.assets.findIndex((x) => x.id === pl.id);
       if (i >= 0) state.assets[i] = pl; else state.assets.push(pl);
-      saveState(); closeModal("modal-asset"); renderAll(); playChime("save"); showToast("资产已更新");
+      saveState(); closeModal("modal-asset"); renderAll(); playChime("save"); showToast("账户已更新");
     });
     document.getElementById("btn-delete-asset").addEventListener("click", () => {
       const id = document.getElementById("form-asset").id.value;
@@ -1645,6 +2158,10 @@
   bindEvents();
   renderAll();
   startLiveClocks();
+  // 每 60 秒自动检查昼夜时间切换
+  setInterval(() => {
+    if ((state.themeMode || "auto") === "auto") applyTheme(true);
+  }, 60000);
   // 每次打开先展示极简封面
   document.getElementById("cover-overlay").hidden = false;
 })();
