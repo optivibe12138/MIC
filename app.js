@@ -55,12 +55,12 @@
       let b0 = 0, b1 = 0, b2 = 0;
       for (let i = 0; i < len; i++) {
         const white = Math.random() * 2 - 1;
-        // 粉红滤波，让尾音像木质小屋一样温暖不嘶哑
-        b0 = 0.997 * b0 + white * 0.029;
-        b1 = 0.985 * b1 + white * 0.032;
-        b2 = 0.950 * b2 + white * 0.048;
+        // 深度平滑粉红滤波 + 大幅降幅，消除所有按键与背景音的混响底噪
+        b0 = 0.997 * b0 + white * 0.025;
+        b1 = 0.985 * b1 + white * 0.026;
+        b2 = 0.945 * b2 + white * 0.018;
         const env = Math.pow(1 - i / len, decay);
-        data[i] = (b0 + b1 + b2) * env * 0.52;
+        data[i] = (b0 + b1 + b2) * env * 0.11;
       }
     }
     return impulse;
@@ -71,44 +71,53 @@
     if (!Ctx) return null;
     if (!audioCtx) {
       audioCtx = new Ctx();
+      const hpf = audioCtx.createBiquadFilter();
+      hpf.type = "highpass";
+      hpf.frequency.value = 82; // 全局降噪：滤除发闷发轰的超低频底噪，保留原本音质
+      hpf.Q.value = 0.3;
+
       const lpf = audioCtx.createBiquadFilter();
       lpf.type = "lowpass";
-      lpf.frequency.value = 1280;
-      lpf.Q.value = 0.35;
+      lpf.frequency.value = 1220;
+      lpf.Q.value = 0.3;
 
       const dry = audioCtx.createGain();
-      dry.gain.value = 0.76;
+      dry.gain.value = 0.88;
 
       const reverb = audioCtx.createConvolver();
-      reverb.buffer = createRoomImpulse(audioCtx, 1.35, 2.6);
+      reverb.buffer = createRoomImpulse(audioCtx, 1.35, 2.8);
       const wet = audioCtx.createGain();
-      wet.gain.value = 0.34;
+      wet.gain.value = 0.2;
       reverbNode = reverb;
 
       const comp = audioCtx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.ratio.value = 2.6;
+      comp.threshold.value = -12;
+      comp.ratio.value = 1.9;
 
       masterGainNode = audioCtx.createGain();
       masterGainNode.gain.value = VOL_GAIN[state.soundVolume] || VOL_GAIN.mid;
 
-      // 背景轻音乐独立柔和通道（更暗的低通滤波，让点击音效始终清晰不打架）
+      // 背景轻音乐独立降噪通道（柔和混响发送，音量适中清晰但不嘈杂）
       bgmFilterNode = audioCtx.createBiquadFilter();
       bgmFilterNode.type = "lowpass";
-      bgmFilterNode.frequency.value = 860;
+      bgmFilterNode.frequency.value = 920;
       bgmFilterNode.Q.value = 0.25;
       bgmGainNode = audioCtx.createGain();
       bgmGainNode.gain.value = 0.0001;
+      const bgmRevSend = audioCtx.createGain();
+      bgmRevSend.gain.value = 0.14;
 
       bgmFilterNode.connect(bgmGainNode);
-      bgmGainNode.connect(reverb);
-      bgmGainNode.connect(comp);
+      bgmGainNode.connect(bgmRevSend);
+      bgmRevSend.connect(reverb);
+      bgmGainNode.connect(hpf);
 
       lpf.connect(dry);
       lpf.connect(reverb);
       reverb.connect(wet);
-      dry.connect(comp);
-      wet.connect(comp);
+      dry.connect(hpf);
+      wet.connect(hpf);
+      hpf.connect(comp);
       comp.connect(masterGainNode);
       masterGainNode.connect(audioCtx.destination);
       masterBus = lpf;
@@ -313,8 +322,8 @@
       osc.frequency.setValueAtTime(freq, now);
       osc.detune.setValueAtTime((idx % 2 === 0 ? -1.2 : 1.2), now);
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.055 / chord.pad.length + 0.012, now + 1.8);
-      g.gain.linearRampToValueAtTime(0.042 / chord.pad.length + 0.008, now + 4.4);
+      g.gain.linearRampToValueAtTime(0.115 / chord.pad.length + 0.02, now + 1.8);
+      g.gain.linearRampToValueAtTime(0.088 / chord.pad.length + 0.015, now + 4.4);
       g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(g);
       g.connect(bgmFilterNode);
@@ -338,7 +347,7 @@
         og.gain.setValueAtTime(0.07, nt);
         og.gain.exponentialRampToValueAtTime(0.003, nt + 1.1);
         g.gain.setValueAtTime(0.0001, nt);
-        g.gain.linearRampToValueAtTime(0.052 * volScale, nt + 0.055);
+        g.gain.linearRampToValueAtTime(0.105 * volScale, nt + 0.055);
         g.gain.exponentialRampToValueAtTime(0.0001, nt + 2.4);
         osc.connect(g); over.connect(og); og.connect(g); g.connect(bgmFilterNode);
         osc.start(nt); over.start(nt);
@@ -357,11 +366,11 @@
     const bus = getAudioBus();
     if (!bus || !bgmGainNode) return;
     const isNight = document.documentElement.getAttribute("data-theme") === "clay-night";
-    if (bgmFilterNode) bgmFilterNode.frequency.setTargetAtTime(isNight ? 680 : 860, audioCtx.currentTime, 0.4);
+    if (bgmFilterNode) bgmFilterNode.frequency.setTargetAtTime(isNight ? 740 : 920, audioCtx.currentTime, 0.4);
     const now = audioCtx.currentTime;
     bgmGainNode.gain.cancelScheduledValues(now);
     bgmGainNode.gain.setValueAtTime(Math.max(0.0001, bgmGainNode.gain.value), now);
-    bgmGainNode.gain.linearRampToValueAtTime(isNight ? 0.46 : 0.62, now + 1.6);
+    bgmGainNode.gain.linearRampToValueAtTime(isNight ? 0.82 : 1.05, now + 1.6);
     if (bgmActive) return;
     bgmActive = true;
     playBgmChord();
@@ -655,8 +664,8 @@
     // 夜间模式自动让背景音更柔和一些
     if (bgmGainNode && bgmFilterNode && audioCtx && bgmActive) {
       const isNight = t === "clay-night";
-      bgmFilterNode.frequency.setTargetAtTime(isNight ? 680 : 860, audioCtx.currentTime, 0.5);
-      bgmGainNode.gain.setTargetAtTime(isNight ? 0.46 : 0.62, audioCtx.currentTime, 0.6);
+      bgmFilterNode.frequency.setTargetAtTime(isNight ? 740 : 920, audioCtx.currentTime, 0.5);
+      bgmGainNode.gain.setTargetAtTime(isNight ? 0.82 : 1.05, audioCtx.currentTime, 0.6);
     }
     if (notifyIfAutoNight && mode === "auto" && prevTheme && prevTheme !== t) {
       showToast(t === "clay-night" ? "夜深了，已切换为陶土夜灯" : "天亮了，已切回暖陶米白");
