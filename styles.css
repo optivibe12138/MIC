@@ -2615,6 +2615,535 @@ button {
   flex-shrink: 0;
 }
 
+/* 资产 vs 负债 醒目分流双标签 */
+.asset-split-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.asset-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 9px;
+  border: 2px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--surface-inner);
+  color: var(--ink-sub);
+}
+.asset-pill strong {
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.asset-pill.gross strong { color: #4f7a68; }
+.asset-pill.debt strong { color: #b84a39; }
+
+/* ==========================================================
+   同画风暖陶自定义下拉组件（彻底替代手机原生系统弹窗）
+   ========================================================== */
+.clay-select {
+  position: relative;
+  width: 100%;
+}
+.clay-select-native {
+  position: absolute !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.clay-select-trigger {
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border: 2px solid var(--border);
+  background: var(--surface-inner);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  box-shadow: inset 0 2px 0 var(--bevel-hi), 2px 2px 0 var(--shadow);
+  text-align: left;
+}
+.dob-selects .clay-select-trigger {
+  height: 42px;
+  padding: 0 7px;
+  font-size: 13px;
+  justify-content: space-between;
+}
+.clay-select-trigger .cs-arrow {
+  font-size: 10px;
+  color: var(--ink-sub);
+  transition: transform 0.16s ease;
+  flex-shrink: 0;
+}
+.clay-select.open .clay-select-trigger {
+  border-color: var(--clay);
+  background: var(--surface);
+}
+.clay-select.open .clay-select-trigger .cs-arrow {
+  transform: rotate(180deg);
+}
+.clay-select-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 120;
+  background: var(--surface);
+  border: 2.5px solid var(--border);
+  box-shadow: 3px 3px 0 var(--shadow);
+  max-height: 186px;
+  overflow-y: auto;
+  display: none;
+  padding: 3px;
+}
+.clay-select.open .clay-select-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: viewIn 0.16s var(--ease-soft);
+}
+.clay-select-opt {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 9px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.clay-select-opt:active,
+.clay-select-opt.active {
+  background: var(--amber-soft);
+  color: var(--clay-dark);
+}
+.init-balance-card .clay-select {
+  width: 112px;
+  flex-shrink: 0;
+}
+.init-balance-card .clay-select-trigger {
+  height: 36px;
+  font-size: 12px;
+}
+
+/* 一屏盘点卡片 */
+.snapshot-bal-card {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--amber-soft);
+}
+.snap-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.snap-row {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.snap-row.is-debt span {
+  color: #b84a39;
+}
+.snap-row input {
+  height: 34px;
+  padding: 0 10px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.asset-sq.lend {
+  background: #d69e3a;
+}
+.asset-sq.loan {
+  background: #b84a39;
+}
+
+/* ==========================================================
+   工坊上新一次性提示 / 红点 / 首页游戏屋通栏 / 盖小屋货架 / 游戏舞台
+   ========================================================== */
+.workshop-promo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--amber-soft);
+  border: 2.5px solid var(--clay);
+  box-shadow: 2px 2px 0 var(--shadow);
+  margin-bottom: 10px;
+}
+.wp-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wp-copy strong {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.wp-copy span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+.wp-close {
+  border: none;
+  background: transparent;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--ink-sub);
+  padding: 0 4px;
+  line-height: 1;
+}
+.nav-btn {
+  position: relative;
+}
+.nav-dot {
+  position: absolute;
+  top: 6px;
+  right: 18%;
+  width: 7px;
+  height: 7px;
+  background: #c2553f;
+  border: 1.5px solid var(--surface);
+}
+.home-game-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  margin-top: 10px;
+  text-align: left;
+  background: var(--surface);
+}
+.hgc-ico,
+.shelf-ico {
+  width: 38px;
+  height: 38px;
+  background: var(--amber-soft);
+  border: 2.5px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.hgc-copy,
+.shelf-copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hgc-copy strong,
+.shelf-copy strong {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.hgc-copy span,
+.shelf-copy span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+.hgc-arrow {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--ink-sub);
+}
+.shelf-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-inner);
+  border: 2.5px solid var(--border);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+.shelf-empty-tip {
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-sub);
+  padding: 12px 0 4px;
+}
+.games-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.game-entry-card {
+  padding: 14px 15px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ge-head strong {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.game-entry-card p {
+  font-size: 12px;
+  color: var(--ink-sub);
+  margin: 0;
+}
+.game-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.game-stats {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+.game-stats strong {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.game-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: calc(100vh - 220px);
+  min-height: 380px;
+  max-height: 540px;
+  border: 3px solid var(--border);
+  box-shadow: 3px 3px 0 var(--shadow);
+  background: var(--surface-inner);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#game-canvas {
+  display: block;
+  touch-action: none;
+}
+.game-over-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(36, 28, 24, 0.48);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.go-card {
+  width: 100%;
+  max-width: 240px;
+  background: var(--surface);
+  border: 3px solid var(--border);
+  box-shadow: 4px 4px 0 var(--shadow);
+  padding: 18px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.go-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+}
+.go-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-sub);
+}
+.tx-acct-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+.tx-acct-lbl {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-sub);
+  flex-shrink: 0;
+}
+.tx-acct-row .clay-select {
+  flex: 1;
+}
+.tx-acct-row .clay-select-trigger {
+  height: 34px;
+  font-size: 12px;
+}
+.privacy-foot {
+  text-align: center;
+  font-size: 11px;
+  color: var(--ink-sub);
+  opacity: 0.72;
+  margin: 4px 0 12px;
+}
+
+/* 鱼获展览馆 2 列展柜 */
+.fish-dex-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+.fish-dex-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  background: var(--surface-inner);
+  border: 2px solid var(--border);
+  text-align: center;
+}
+.fish-dex-item.caught {
+  background: var(--surface);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+.fish-dex-item strong {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.fish-dex-item span {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+.fish-rarity {
+  font-size: 10px;
+  padding: 1px 5px;
+  border: 1.5px solid var(--border);
+  background: var(--amber-soft);
+  color: var(--clay-dark);
+}
+
+/* 村口垂钓专属内嵌地块操作栏 */
+.fish-dock-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+.fish-dock-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  background: var(--surface);
+  border: 2.5px solid var(--border);
+  box-shadow: 2px 2px 0 var(--shadow);
+  color: var(--ink);
+  cursor: pointer;
+}
+.fish-dock-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+.fish-dock-btn strong {
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fish-dock-btn span {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+.fish-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #eab33d;
+  border: 1px solid var(--border);
+}
+.fish-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+.fish-shop-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: var(--surface-inner);
+  border: 2px solid var(--border);
+}
+.fish-shop-row.active {
+  background: var(--surface);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+.fish-shop-ico {
+  width: 48px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  flex-shrink: 0;
+}
+.fish-shop-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fish-shop-copy strong {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.fish-shop-copy span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+
 /* 自动昼夜柔和过渡 */
 body,
 .phone-app,

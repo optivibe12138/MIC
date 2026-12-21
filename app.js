@@ -15,7 +15,9 @@
     cash: "微信 / 支付宝",
     other: "银行卡",
     invest: "存款 / 理财",
-    debt: "待还 / 借款",
+    lend: "借出",
+    debt: "信用卡 / 待还",
+    loan: "借款",
   };
   const VOL_GAIN = { low: 0.42, mid: 0.78, high: 1.05 };
 
@@ -480,16 +482,17 @@
   }
 
   function calcAssets() {
-    let cash = 0, invest = 0, other = 0, debt = 0;
+    let cash = 0, invest = 0, other = 0, lend = 0, debt = 0;
     for (const a of state.assets) {
       const v = Number(a.amount) || 0;
       if (a.category === "cash") cash += v;
       else if (a.category === "invest") invest += v;
       else if (a.category === "other") other += v;
-      else if (a.category === "debt") debt += v;
+      else if (a.category === "lend") lend += v;
+      else if (a.category === "debt" || a.category === "loan") debt += v;
     }
-    const gross = cash + invest + other;
-    return { cash, invest, other, debt, gross, net: gross - debt };
+    const gross = cash + invest + other + lend;
+    return { cash, invest, other, lend, debt, gross, net: gross - debt };
   }
 
   function getPrevSnapshot() {
@@ -594,6 +597,7 @@
     if (!yEl || !mEl || !dEl) return;
     if (!dateStr || !dateStr.includes("-")) {
       yEl.value = ""; mEl.value = ""; updateDobDays(prefix); dEl.value = "";
+      [yEl, mEl, dEl].forEach(syncClaySelect);
       return;
     }
     const [y, m, d] = dateStr.split("-");
@@ -601,6 +605,89 @@
     mEl.value = m;
     updateDobDays(prefix);
     dEl.value = d;
+    [yEl, mEl, dEl].forEach(syncClaySelect);
+  }
+
+  /* ==========================================================
+     同画风暖陶自定义下拉组件（彻底替代手机原生系统弹窗）
+     ========================================================== */
+  function syncClaySelect(sel) {
+    if (!sel || !sel.parentElement || !sel.parentElement.classList.contains("clay-select")) return;
+    const wrap = sel.parentElement;
+    const trigger = wrap.querySelector(".clay-select-trigger");
+    const menu = wrap.querySelector(".clay-select-menu");
+    if (!trigger || !menu) return;
+    const opts = Array.from(sel.options);
+    const activeOpt = opts.find((o) => o.value === sel.value) || opts[0];
+    trigger.querySelector(".cs-label").textContent = activeOpt ? activeOpt.textContent : "--";
+    menu.innerHTML = opts.map((o) =>
+      `<button type="button" class="clay-select-opt ${o.value === sel.value ? "active" : ""}" data-cs-val="${esc(o.value)}"><span>${esc(o.textContent)}</span>${o.value === sel.value ? "<span>✓</span>" : ""}</button>`
+    ).join("");
+  }
+
+  function initClaySelects() {
+    const selectors = [
+      "#init-bal-cat",
+      "#asset-cat-select",
+      "#tx-account-select",
+      ".dob-selects select",
+    ];
+    document.querySelectorAll(selectors.join(",")).forEach((sel) => {
+      if (sel.parentElement?.classList.contains("clay-select")) {
+        syncClaySelect(sel);
+        return;
+      }
+      const wrap = document.createElement("div");
+      wrap.className = "clay-select";
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.appendChild(sel);
+      sel.classList.add("clay-select-native");
+      sel.setAttribute("tabindex", "-1");
+
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "clay-select-trigger";
+      trigger.innerHTML = `<span class="cs-label"></span><span class="cs-arrow">▾</span>`;
+      wrap.appendChild(trigger);
+
+      const menu = document.createElement("div");
+      menu.className = "clay-select-menu";
+      wrap.appendChild(menu);
+
+      syncClaySelect(sel);
+
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const wasOpen = wrap.classList.contains("open");
+        document.querySelectorAll(".clay-select.open").forEach((el) => el.classList.remove("open"));
+        if (!wasOpen) {
+          syncClaySelect(sel);
+          wrap.classList.add("open");
+          const activeBtn = menu.querySelector(".clay-select-opt.active");
+          if (activeBtn) activeBtn.scrollIntoView({ block: "nearest" });
+          playChime("open");
+        } else {
+          playChime("close");
+        }
+      });
+
+      menu.addEventListener("click", (e) => {
+        const opt = e.target.closest("[data-cs-val]");
+        if (!opt) return;
+        e.stopPropagation();
+        sel.value = opt.dataset.csVal;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        syncClaySelect(sel);
+        wrap.classList.remove("open");
+        playChime("tap");
+      });
+
+      sel.addEventListener("change", () => syncClaySelect(sel));
+    });
+
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".clay-select.open").forEach((el) => el.classList.remove("open"));
+    });
   }
 
   function renderAvatarChoices(containerId, selectedId, size = 46) {
@@ -753,6 +840,8 @@
     setText("asset-net-value", hasAssets ? fmtG(net) : "--");
     setText("asset-summary-foot", hasAssets ? `总资产 ${fmtG(gross)} · 待还 ${fmtG(debt)}` : "总资产 ¥0 · 待还 ¥0");
     setText("asset-hero-net", hasAssets ? fmtG(net) : "--");
+    setText("hero-gross-val", fmtG(gross));
+    setText("hero-debt-val", debt > 0 ? `-${fmtG(debt)}` : "¥0");
     setText("asset-hero-sub", hasAssets ? `总资产 ${fmtG(gross)} · 待还 ${fmtG(debt)}` : "总资产 ¥0 · 待还 ¥0");
 
     let dc = "delta-chip neutral", dt = hasAssets ? "待对比" : "空";
@@ -968,26 +1057,34 @@
     if (moEl) moEl.textContent = `¥${mOut.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}`;
     renderFinanceOverview();
 
-    const regularAssets = state.assets.filter((a) => a.category !== "debt");
-    const debtAssets = state.assets.filter((a) => a.category === "debt");
-    const initCard = document.getElementById("init-balance-card");
-    if (initCard) initCard.hidden = state.assets.length > 0;
+    const regularAssets = state.assets.filter((a) => a.category !== "debt" && a.category !== "loan");
+    const debtAssets = state.assets.filter((a) => a.category === "debt" || a.category === "loan");
+    const snapCard = document.getElementById("snapshot-bal-card");
+    if (snapCard && state.assets.length === 0) {
+      snapCard.hidden = false;
+    }
 
     const al = document.getElementById("asset-list");
     if (al) al.innerHTML = regularAssets.length
-      ? regularAssets.map((a) => `<div class="asset-item" data-id="${esc(a.id)}"><span class="asset-sq ${a.category}"></span><div><div class="asset-title">${esc(CAT_LABEL[a.category] || a.name)}</div></div><div class="asset-val">${fmtG(a.amount)}</div></div>`).join("")
+      ? regularAssets.map((a) => {
+          const actBtn = a.category === "lend" ? `<button type="button" class="debt-settle-btn" data-settle-debt="${esc(a.id)}">已收回</button>` : "";
+          return `<div class="asset-item" data-id="${esc(a.id)}"><span class="asset-sq ${a.category}"></span><div><div class="asset-title">${esc(CAT_LABEL[a.category] || a.name)}</div></div><div style="display:flex;align-items:center;gap:8px;"><span class="asset-val">${fmtG(a.amount)}</span>${actBtn}</div></div>`;
+        }).join("")
       : ``;
 
     const dh = document.getElementById("debt-section-head");
     const dl = document.getElementById("debt-list");
     if (dh) dh.hidden = debtAssets.length === 0;
     if (dl) dl.innerHTML = debtAssets.length
-      ? debtAssets.map((a) => `<div class="asset-item" data-id="${esc(a.id)}"><span class="asset-sq debt"></span><div><div class="asset-title">${esc(CAT_LABEL.debt)}</div></div><div style="display:flex;align-items:center;gap:8px;"><span class="asset-val debt">-${fmtG(a.amount)}</span><button type="button" class="debt-settle-btn" data-settle-debt="${esc(a.id)}">结清</button></div></div>`).join("")
+      ? debtAssets.map((a) => `<div class="asset-item" data-id="${esc(a.id)}"><span class="asset-sq debt"></span><div><div class="asset-title">${esc(CAT_LABEL[a.category] || "负债")}</div></div><div style="display:flex;align-items:center;gap:8px;"><span class="asset-val debt">-${fmtG(a.amount)}</span><button type="button" class="debt-settle-btn" data-settle-debt="${esc(a.id)}">已结清</button></div></div>`).join("")
       : ``;
 
     const tl = document.getElementById("tx-list");
     if (tl) tl.innerHTML = txs.length
-      ? txs.slice(0, 30).map((t) => `<div class="tx-item" data-tx-id="${esc(t.id)}"><div class="tx-item-main"><span class="tx-item-title">${esc(t.category || "收支")}</span><span class="tx-item-meta">${esc(t.timestamp || t.date || "")}</span></div><div style="display:flex;align-items:center;gap:6px;"><span class="tx-item-val ${t.type}">${t.type === "income" ? "+¥" : "-¥"}${Number(t.amount || 0).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}</span><button type="button" class="mini-del-btn" data-tx-del="${esc(t.id)}" aria-label="删除">×</button></div></div>`).join("")
+      ? txs.slice(0, 30).map((t) => {
+          const acctTxt = t.account ? ` · ${CAT_LABEL[t.account] || t.account}` : "";
+          return `<div class="tx-item" data-tx-id="${esc(t.id)}"><div class="tx-item-main"><span class="tx-item-title">${esc(t.category || "收支")}</span><span class="tx-item-meta">${esc(t.timestamp || t.date || "")}${esc(acctTxt)}</span></div><div style="display:flex;align-items:center;gap:6px;"><span class="tx-item-val ${t.type}">${t.type === "income" ? "+¥" : "-¥"}${Number(t.amount || 0).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}</span><button type="button" class="mini-del-btn" data-tx-del="${esc(t.id)}" aria-label="删除">×</button></div></div>`;
+        }).join("")
       : `<div class="empty-tip">还没有流水，在上面输金额点「记下」就能秒记。</div>`;
   }
 
@@ -1089,10 +1186,141 @@
       : `<div class="empty-tip">今晚睡前点一下「晚安」，明天醒来就能看到记录。</div>`;
   }
 
+  let activeGameCtrl = null;
+  let activeGameId = null;
+
+  function stopActiveGame() {
+    if (activeGameCtrl) {
+      activeGameCtrl.stop();
+      activeGameCtrl = null;
+    }
+    const mask = document.getElementById("game-over-mask");
+    if (mask) mask.hidden = true;
+  }
+
+  function renderWorkshopUI() {
+    const installed = Boolean(state.gameHouseInstalled);
+    const seen = Boolean(state.seenGameHousePromo);
+    const promo = document.getElementById("workshop-promo-bar");
+    const dot = document.getElementById("nav-workshop-dot");
+    const homeCard = document.getElementById("home-game-card");
+    const installBtn = document.getElementById("btn-install-gamehouse");
+    if (promo) promo.hidden = installed || seen;
+    if (dot) dot.hidden = installed || seen;
+    if (homeCard) homeCard.hidden = !installed;
+    if (installBtn) {
+      installBtn.textContent = installed ? "已装上 ✓" : "装上";
+      installBtn.classList.toggle("px-btn-cream", installed);
+      installBtn.classList.toggle("px-btn-clay", !installed);
+    }
+    if (window.OptivibeGames) {
+      ["stack", "run"].forEach((gid) => {
+        const el = document.getElementById(`best-${gid}`);
+        if (el) el.textContent = `最高 ${window.OptivibeGames.getBest(gid)}`;
+      });
+      const dex = window.OptivibeGames.loadFishDex();
+      const fishCount = Object.keys(dex.caught || {}).length;
+      const totalSpecies = window.OptivibeGames.FISH_SPECIES.length;
+      const bf = document.getElementById("best-fish");
+      if (bf) bf.textContent = `${fishCount} / ${totalSpecies}`;
+      const bagN = window.OptivibeGames.fishBagCount(dex);
+      const rod = window.OptivibeGames.getRodInfo(dex);
+      const dBag = document.getElementById("fish-dock-bag");
+      const dRod = document.getElementById("fish-dock-rod");
+      const dDex = document.getElementById("fish-dock-dex");
+      const dDot = document.getElementById("fish-shop-dot");
+      if (dBag) dBag.textContent = `${bagN} 条`;
+      if (dRod) dRod.textContent = rod.name;
+      if (dDex) dDex.textContent = `${fishCount} / ${totalSpecies}`;
+      if (dDot) {
+        const canBuy = window.OptivibeGames.RODS.some((r) => !dex.ownedRods.includes(r.id) && dex.coins >= r.price);
+        dDot.hidden = !canBuy;
+      }
+      if (activeGameId === "fish") {
+        const scNow = document.getElementById("game-score-now");
+        const scBest = document.getElementById("game-score-best");
+        if (scNow) scNow.textContent = `${dex.coins}`;
+        if (scBest) scBest.textContent = `${fishCount}/${totalSpecies}`;
+      }
+    }
+  }
+
+  let activeFishPanelTab = "bag";
+  function renderFishPanel(tab = activeFishPanelTab) {
+    if (!window.OptivibeGames) return;
+    activeFishPanelTab = tab;
+    const G = window.OptivibeGames;
+    const dex = G.loadFishDex();
+    const caughtN = Object.keys(dex.caught || {}).length;
+    const totalSp = G.FISH_SPECIES.length;
+    const sh = G.shellSvg ? G.shellSvg(12) : "";
+
+    const sub = document.getElementById("fish-dex-sub");
+    if (sub) sub.innerHTML = `${sh} ${dex.coins} 贝壳 · 图鉴 ${caughtN} / ${totalSp} · 累计 ${dex.total || 0} 条`;
+
+    document.querySelectorAll("#fish-panel-seg [data-fish-panel]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.fishPanel === tab);
+    });
+    const bagPane = document.getElementById("fish-panel-bag");
+    const shopPane = document.getElementById("fish-panel-shop");
+    const dexPane = document.getElementById("fish-panel-dex");
+    if (bagPane) bagPane.hidden = tab !== "bag";
+    if (shopPane) shopPane.hidden = tab !== "shop";
+    if (dexPane) dexPane.hidden = tab !== "dex";
+
+    // 1. 鱼篓卖鱼（贝壳币）
+    const bagList = document.getElementById("fish-bag-list");
+    const sellAllBtn = document.getElementById("btn-sell-all-fish");
+    const entries = Object.entries(dex.bag || {}).filter(([, c]) => c > 0);
+    if (bagList) {
+      if (!entries.length) {
+        bagList.innerHTML = `<div class="empty-tip">鱼篓还是空的，先去水面钓几条吧。</div>`;
+      } else {
+        bagList.innerHTML = entries.map(([id, cnt]) => {
+          const sp = G.fishById(id);
+          return `<div class="fish-shop-row"><div class="fish-shop-ico">${G.fishSvg(sp, 38, false)}</div><div class="fish-shop-copy"><strong>${esc(sp.name)} ×${cnt}</strong><span>${esc(sp.rarity)} · 单价 ${sp.price} 贝壳</span></div><button type="button" class="px-btn px-btn-clay px-btn-sm" data-sell-fish="${esc(sp.id)}">卖 ${sp.price * cnt}</button></div>`;
+        }).join("");
+      }
+    }
+    if (sellAllBtn) {
+      const totalVal = entries.reduce((s, [id, cnt]) => s + G.fishById(id).price * cnt, 0);
+      sellAllBtn.disabled = !entries.length;
+      sellAllBtn.textContent = entries.length ? `全部卖出（+${totalVal} 贝壳）` : "鱼篓为空";
+    }
+
+    // 2. 渔具铺（贝壳币）
+    const shopList = document.getElementById("fish-shop-list");
+    if (shopList) {
+      shopList.innerHTML = G.RODS.map((r) => {
+        const owned = dex.ownedRods.includes(r.id);
+        const equipped = dex.equippedRod === r.id;
+        const canBuy = dex.coins >= r.price;
+        const btnTxt = equipped ? "使用中" : owned ? "换上" : `${r.price} 贝壳`;
+        const btnCls = equipped ? "px-btn-cream" : owned ? "px-btn-sage" : canBuy ? "px-btn-clay" : "px-btn-cream";
+        return `<div class="fish-shop-row ${equipped ? "active" : ""}"><div class="fish-shop-ico">${G.rodSvg(r, 30)}</div><div class="fish-shop-copy"><strong>${esc(r.name)}</strong><span>${esc(r.desc)}</span></div><button type="button" class="px-btn ${btnCls} px-btn-sm" data-rod-id="${esc(r.id)}" ${equipped ? "disabled" : ""}>${btnTxt}</button></div>`;
+      }).join("");
+    }
+
+    // 3. 展览馆（10 种独立像素鱼剪影与图鉴）
+    const grid = document.getElementById("fish-dex-grid");
+    if (grid) {
+      grid.innerHTML = G.FISH_SPECIES.map((sp) => {
+        const rec = (dex.caught || {})[sp.id];
+        const ok = Boolean(rec);
+        return `<div class="fish-dex-item ${ok ? "caught" : ""}">${G.fishSvg(sp, 44, !ok)}<strong>${ok ? esc(sp.name) : "???"}</strong><span class="fish-rarity">${esc(sp.rarity)} · ${sp.price} 贝壳</span><span>${ok ? `最大 ${rec.maxCm}cm · ${rec.count} 条` : "未发现"}</span></div>`;
+      }).join("");
+    }
+  }
+
   function renderModules() {
-    document.getElementById("modules-grid").innerHTML = state.modules.length
-      ? state.modules.map((m) => `<article class="px-card equip-card" data-id="${esc(m.id)}"><div class="equip-head"><div class="equip-left"><div class="equip-icon-box">${P.icon(m.icon || "spark", 19)}</div><div class="equip-name">${esc(m.title)}</div></div>${m.delta ? `<span class="delta-chip neutral">${esc(m.delta)}</span>` : ""}</div><p class="equip-summary">${esc(m.summary)}</p>${m.metrics && m.metrics.length ? `<div class="equip-metrics">${m.metrics.map((x) => `<div><span>${esc(x.k)}</span><strong>${esc(x.v)}</strong></div>`).join("")}</div>` : ""}</article>`).join("")
-      : `<div class="empty-tip">暂未挂载扩展模块，点右上角「+ 装模块」随时添加。</div>`;
+    renderWorkshopUI();
+    const grid = document.getElementById("modules-grid");
+    if (!grid) return;
+    if (state.gameHouseInstalled) {
+      grid.innerHTML = `<article class="px-card equip-card" data-open-gamehouse="1"><div class="equip-head"><div class="equip-left"><div class="equip-icon-box">${P.icon("spark", 19)}</div><div class="equip-name">游戏屋</div></div><div style="display:flex;gap:6px;"><button type="button" class="px-btn px-btn-clay px-btn-sm" data-gh-act="open">打开</button><button type="button" class="px-btn px-btn-cream px-btn-sm" data-gh-act="remove">卸下</button></div></div><p class="equip-summary">叠高塔 · 探险 · 村口垂钓</p></article>`;
+    } else {
+      grid.innerHTML = `<div class="empty-tip">还没有小屋，点右上角「+ 盖小屋」添加。</div>`;
+    }
   }
 
   function renderAll() {
@@ -1451,11 +1679,31 @@
     openModal("modal-quest");
   }
 
+  function syncAssetKindUI(kind) {
+    document.querySelectorAll("#asset-kind-seg button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.kind === kind);
+    });
+    const sel = document.getElementById("asset-cat-select");
+    if (!sel) return;
+    const prev = sel.value;
+    if (kind === "debt") {
+      sel.innerHTML = `<option value="debt">信用卡 / 待还</option><option value="loan">借款</option>`;
+      sel.value = ["debt", "loan"].includes(prev) ? prev : "debt";
+    } else {
+      sel.innerHTML = `<option value="cash">微信 / 支付宝</option><option value="other">银行卡</option><option value="invest">存款 / 理财</option><option value="lend">借出</option>`;
+      sel.value = ["cash", "other", "invest", "lend"].includes(prev) ? prev : "cash";
+    }
+    syncClaySelect(sel);
+  }
+
   function openAssetModal(a) {
     const f = document.getElementById("form-asset");
-    document.getElementById("modal-asset-title").textContent = a ? "调整账户" : "添加账户";
+    document.getElementById("modal-asset-title").textContent = a ? "调整项目" : "添加资产 / 负债";
     f.id.value = a ? a.id : "";
+    const kind = a && (a.category === "debt" || a.category === "loan") ? "debt" : "asset";
+    syncAssetKindUI(kind);
     f.category.value = a ? a.category : "cash";
+    syncClaySelect(document.getElementById("asset-cat-select"));
     f.amount.value = a ? a.amount : "";
     document.getElementById("btn-delete-asset").hidden = !a;
     openModal("modal-asset");
@@ -1820,9 +2068,20 @@
       playChime("tap"); showToast(`已标记：${b.dataset.sleepQ}`);
     });
     document.getElementById("btn-sleep-manual")?.addEventListener("click", () => {
-      const input = prompt("补记睡眠时长（小时，例如 7.5）：", "7.5");
-      const hrs = Number(input);
-      if (!(hrs > 0 && hrs <= 24)) return;
+      openModal("modal-sleep-manual");
+    });
+    document.getElementById("sleep-manual-chips")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-shrs]");
+      if (!b) return;
+      const inp = document.getElementById("sleep-manual-hours");
+      if (inp) inp.value = b.dataset.shrs;
+      document.querySelectorAll("#sleep-manual-chips .chip").forEach((c) => c.classList.toggle("active", c === b));
+      playChime("tap");
+    });
+    document.getElementById("form-sleep-manual")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const hrs = Number(document.getElementById("sleep-manual-hours")?.value);
+      if (!(hrs > 0 && hrs <= 24)) return showToast("请输入 0.5 到 24 小时");
       const mins = Math.round(hrs * 60);
       const endAt = Date.now();
       const startAt = endAt - mins * 60000;
@@ -1830,7 +2089,7 @@
       const wakeTime = `${String(wD.getHours()).padStart(2, "0")}:${String(wD.getMinutes()).padStart(2, "0")}`;
       state.sleepLogs = state.sleepLogs || [];
       state.sleepLogs.unshift({ startAt, endAt, mins, durationText: fmtSleepDuration(mins), wakeTime, date: D.todayStr(), quality: "补记" });
-      saveState(); renderAll(); playChime("save"); showToast(`已补记 ${fmtSleepDuration(mins)}`);
+      saveState(); closeModal("modal-sleep-manual"); renderAll(); playChime("save"); showToast(`已补记 ${fmtSleepDuration(mins)}`);
     });
 
     document.getElementById("camp-avatar").addEventListener("click", () => { playChime("open"); openProfileModal(); });
@@ -1943,11 +2202,27 @@
     });
 
     // 钱袋：Cashew 秒记流水 + 账户管理
+    // 钱袋：Cashew 秒记流水 + 自动联动所选账户（所见即所得，删流水原路回滚）
+    const applyTxToAssets = (type, account, amt, revert = false) => {
+      const sign = revert ? -1 : 1;
+      const isDebt = account === "debt" || account === "loan";
+      let delta = 0;
+      if (type === "expense") delta = isDebt ? amt * sign : -amt * sign;
+      else delta = isDebt ? -amt * sign : amt * sign;
+      const idx = state.assets.findIndex((a) => a.category === account);
+      if (idx >= 0) {
+        state.assets[idx].amount = Math.max(0, +(Number(state.assets[idx].amount) + delta).toFixed(2));
+      } else if (!revert && delta > 0) {
+        state.assets.push({ id: uid("a"), name: CAT_LABEL[account] || "账户", category: account, amount: +delta.toFixed(2) });
+      }
+    };
     document.getElementById("tx-type-seg")?.addEventListener("click", (e) => {
       const b = e.target.closest("[data-tx-type]");
       if (!b) return;
       txType = b.dataset.txType;
       document.querySelectorAll("#tx-type-seg button").forEach((x) => x.classList.toggle("active", x === b));
+      const lbl = document.getElementById("tx-acct-lbl");
+      if (lbl) lbl.textContent = txType === "income" ? "入账账户" : "扣款账户";
     });
     document.getElementById("tx-cat-chips")?.addEventListener("click", (e) => {
       const b = e.target.closest("[data-cat]");
@@ -1959,22 +2234,83 @@
     const saveQuickTx = () => {
       const amt = Number(txAmt?.value);
       if (!(amt > 0)) return showToast("先输一下金额吧");
+      const acct = document.getElementById("tx-account-select")?.value || "cash";
       const ts = D.nowTimestamp();
       state.transactions = state.transactions || [];
-      state.transactions.unshift({ id: uid("tx"), type: txType, category: txCat, amount: amt, date: ts.split(" ")[0], timestamp: ts });
+      state.transactions.unshift({ id: uid("tx"), type: txType, category: txCat, account: acct, amount: amt, date: ts.split(" ")[0], timestamp: ts });
+      applyTxToAssets(txType, acct, amt, false);
       if (txAmt) txAmt.value = "";
-      saveState(); renderAll(); playChime("save"); showToast(`已记${txType === "income" ? "收入" : "支出"} ${amt}`);
+      saveState(); renderAll(); playChime("save"); showToast(`已记${txType === "income" ? "收入" : "支出"} ¥${amt}`);
     };
     document.getElementById("btn-tx-save")?.addEventListener("click", saveQuickTx);
     txAmt?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveQuickTx(); } });
     document.getElementById("tx-list")?.addEventListener("click", (e) => {
       const del = e.target.closest("[data-tx-del]");
       if (!del) return;
+      const item = (state.transactions || []).find((x) => x.id === del.dataset.txDel);
+      if (item && item.account) applyTxToAssets(item.type, item.account, Number(item.amount) || 0, true);
       state.transactions = (state.transactions || []).filter((x) => x.id !== del.dataset.txDel);
-      saveState(); renderAll(); playChime("delete"); showToast("已删除流水");
+      saveState(); renderAll(); playChime("delete"); showToast("已删除并回滚余额");
     });
     document.getElementById("btn-add-asset")?.addEventListener("click", () => openAssetModal(null));
+    document.getElementById("btn-toggle-snapshot-card")?.addEventListener("click", () => {
+      const card = document.getElementById("snapshot-bal-card");
+      if (!card) return;
+      card.hidden = !card.hidden;
+      if (!card.hidden) {
+        const fill = (cat, id) => {
+          const el = document.getElementById(id);
+          const item = state.assets.find((a) => a.category === cat);
+          if (el) el.value = item ? item.amount : "";
+        };
+        fill("cash", "snap-cash");
+        fill("other", "snap-other");
+        fill("invest", "snap-invest");
+        fill("lend", "snap-lend");
+        fill("debt", "snap-debt");
+      }
+      playChime(card.hidden ? "close" : "open");
+    });
+    document.getElementById("btn-close-snapshot-card")?.addEventListener("click", () => {
+      const card = document.getElementById("snapshot-bal-card");
+      if (card) card.hidden = true;
+      playChime("close");
+    });
+    document.getElementById("btn-snap-save")?.addEventListener("click", () => {
+      const pairs = [
+        ["cash", "snap-cash"],
+        ["other", "snap-other"],
+        ["invest", "snap-invest"],
+        ["lend", "snap-lend"],
+        ["debt", "snap-debt"],
+      ];
+      let touched = 0;
+      pairs.forEach(([cat, id]) => {
+        const raw = document.getElementById(id)?.value.trim();
+        if (raw === "" || raw === undefined) return;
+        const val = Math.max(0, Number(raw) || 0);
+        const idx = state.assets.findIndex((a) => a.category === cat);
+        if (val === 0) {
+          if (idx >= 0) state.assets.splice(idx, 1);
+        } else if (idx >= 0) {
+          state.assets[idx].amount = val;
+        } else {
+          state.assets.push({ id: uid("a"), name: CAT_LABEL[cat], category: cat, amount: val });
+        }
+        touched += 1;
+      });
+      if (!touched) return showToast("先填至少一项金额");
+      const card = document.getElementById("snapshot-bal-card");
+      if (card) card.hidden = true;
+      saveState(); renderAll(); playChime("save"); showToast("盘点已保存");
+    });
     document.getElementById("asset-list")?.addEventListener("click", (e) => {
+      const settle = e.target.closest("[data-settle-debt]");
+      if (settle) {
+        state.assets = state.assets.filter((x) => x.id !== settle.dataset.settleDebt);
+        saveState(); renderAll(); playChime("done"); showToast("已收回");
+        return;
+      }
       const r = e.target.closest(".asset-item");
       if (!r) return;
       const a = state.assets.find((x) => x.id === r.dataset.id);
@@ -2036,28 +2372,149 @@
       saveState(); renderAll(); playChime("delete"); showToast("已删除");
     });
 
-    // 模块
-    document.getElementById("btn-add-module").addEventListener("click", () => openModuleModal(null));
-    document.getElementById("modules-grid").addEventListener("click", (e) => {
-      const c = e.target.closest(".equip-card");
-      if (!c) return;
-      const m = state.modules.find((x) => x.id === c.dataset.id);
-      if (m) openModuleModal(m);
+    // 工坊上新一次性提示 / 盖小屋货架 / 游戏屋
+    const markPromoSeen = () => {
+      state.seenGameHousePromo = true;
+      saveState();
+      renderWorkshopUI();
+    };
+    document.getElementById("btn-dismiss-promo")?.addEventListener("click", () => {
+      markPromoSeen();
+      playChime("close");
     });
-    document.getElementById("module-presets").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-preset]");
+    document.getElementById("btn-add-module")?.addEventListener("click", () => {
+      markPromoSeen();
+      openModal("modal-module");
+    });
+    document.getElementById("btn-install-gamehouse")?.addEventListener("click", () => {
+      state.gameHouseInstalled = true;
+      state.seenGameHousePromo = true;
+      saveState();
+      renderModules();
+      closeModal("modal-module");
+      playChime("done");
+      showToast("已盖好：游戏屋");
+    });
+    const openGameHouse = () => {
+      stopActiveGame();
+      document.getElementById("games-hub").hidden = false;
+      document.getElementById("games-stage").hidden = true;
+      renderWorkshopUI();
+      switchTab("games", true);
+      if (state.sound && state.bgm !== false && inDashboard) startBgm();
+    };
+    const launchGame = (gid) => {
+      if (!window.OptivibeGames) return;
+      stopActiveGame();
+      // 进游戏时完全淡出主营地轻音乐，切换到游戏专属 BGM
+      stopBgm(true);
+      activeGameId = gid;
+      document.getElementById("games-hub").hidden = true;
+      document.getElementById("games-stage").hidden = false;
+      document.getElementById("game-over-mask").hidden = true;
+      const isFish = gid === "fish";
+      const dock = document.getElementById("fish-dock-bar");
+      const sLbl = document.getElementById("game-score-lbl");
+      const bLbl = document.getElementById("game-best-lbl");
+      if (dock) dock.hidden = !isFish;
+      if (sLbl) sLbl.textContent = isFish ? "贝壳" : "得分";
+      if (bLbl) bLbl.textContent = isFish ? "图鉴" : "最高";
+      const canvas = document.getElementById("game-canvas");
+      activeGameCtrl = window.OptivibeGames.createGameController(canvas, gid, {
+        onScore: (sc) => { const el = document.getElementById("game-score-now"); if (el) el.textContent = sc; },
+        onBest: (b) => { const el = document.getElementById("game-score-best"); if (el) el.textContent = isFish ? `${b}/${window.OptivibeGames.FISH_SPECIES.length}` : b; },
+        onFishCaught: () => renderWorkshopUI(),
+        onState: (st, sc) => {
+          if (st === "over") {
+            const best = window.OptivibeGames.getBest(gid);
+            document.getElementById("go-final-score").textContent = sc;
+            document.getElementById("go-final-best").textContent = best;
+            document.getElementById("game-over-mask").hidden = false;
+            renderWorkshopUI();
+          }
+        },
+        getSettings: () => ({ sound: state.sound, soundVolume: state.soundVolume }),
+        getAvatarId: () => Number(state.profile?.avatarId) || 0,
+      });
+      renderWorkshopUI();
+    };
+    document.getElementById("fish-dock-bar")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-fish-tab]");
+      if (!btn) return;
+      renderFishPanel(btn.dataset.fishTab);
+      openModal("modal-fish-dex");
+      playChime("open");
+    });
+    document.getElementById("fish-panel-seg")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fish-panel]");
       if (!b) return;
-      const pr = window.MODULE_PRESETS[b.dataset.preset];
-      if (!pr) return;
-      const f = document.getElementById("form-module");
-      f.title.value = pr.title; f.icon.value = pr.icon; f.summary.value = pr.summary;
-      f.metric1.value = pr.metric1; f.metric2.value = pr.metric2;
-      f.delta.value = pr.delta || ""; f.upcomingTitle.value = pr.upcomingTitle || "";
+      renderFishPanel(b.dataset.fishPanel);
+      playChime("tap");
+    });
+    document.getElementById("fish-bag-list")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sell-fish]");
+      if (!b || !window.OptivibeGames) return;
+      const res = window.OptivibeGames.sellFish(b.dataset.sellFish, 999);
+      if (res.sold > 0) {
+        playChime("save");
+        showToast(`卖出 ${res.sold} 条，得 ${res.earned} 贝壳`);
+        renderFishPanel("bag");
+        renderWorkshopUI();
+      }
+    });
+    document.getElementById("btn-sell-all-fish")?.addEventListener("click", () => {
+      if (!window.OptivibeGames) return;
+      const res = window.OptivibeGames.sellAllFish();
+      if (res.sold > 0) {
+        playChime("done");
+        showToast(`全部卖出 ${res.sold} 条，得 ${res.earned} 贝壳`);
+        renderFishPanel("bag");
+        renderWorkshopUI();
+      }
+    });
+    document.getElementById("fish-shop-list")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-rod-id]");
+      if (!b || !window.OptivibeGames) return;
+      const res = window.OptivibeGames.buyOrEquipRod(b.dataset.rodId);
+      if (res.ok) {
+        playChime(res.action === "buy" ? "done" : "save");
+        showToast(res.action === "buy" ? `购入并换上「${res.rod.name}」` : `已换上「${res.rod.name}」`);
+        renderFishPanel("shop");
+        renderWorkshopUI();
+      } else {
+        showToast(res.reason);
+      }
+    });
+    document.getElementById("home-game-card")?.addEventListener("click", () => { playChime("open"); openGameHouse(); });
+    document.getElementById("btn-games-back-home")?.addEventListener("click", () => { stopActiveGame(); switchTab("home"); });
+    document.getElementById("btn-game-exit")?.addEventListener("click", () => { stopActiveGame(); openGameHouse(); playChime("close"); });
+    document.getElementById("btn-game-restart")?.addEventListener("click", () => { if (activeGameId) launchGame(activeGameId); });
+    document.getElementById("btn-go-retry")?.addEventListener("click", () => { if (activeGameId) launchGame(activeGameId); });
+    document.querySelectorAll("[data-launch-game]").forEach((btn) => {
+      btn.addEventListener("click", () => launchGame(btn.dataset.launchGame));
+    });
+    document.getElementById("modules-grid")?.addEventListener("click", (e) => {
+      const act = e.target.closest("[data-gh-act]");
+      if (!act) return;
+      if (act.dataset.ghAct === "open") openGameHouse();
+      else if (act.dataset.ghAct === "remove") {
+        state.gameHouseInstalled = false;
+        saveState();
+        renderModules();
+        playChime("delete");
+        showToast("已卸下游戏屋");
+      }
     });
 
     // 设置项
+    document.getElementById("asset-kind-seg")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-kind]");
+      if (!b) return;
+      syncAssetKindUI(b.dataset.kind);
+      playChime("tap");
+    });
     document.getElementById("action-edit-profile").addEventListener("click", openProfileModal);
-    document.getElementById("action-replay-onboarding").addEventListener("click", () => {
+    document.getElementById("action-replay-onboarding")?.addEventListener("click", () => {
       inDashboard = false;
       stopBgm();
       openOnboarding();
@@ -2145,7 +2602,7 @@
       state.assets = state.assets.filter((x) => x.id !== id);
       saveState(); closeModal("modal-asset"); renderAll(); playChime("delete"); showToast("已删除资产");
     });
-    document.getElementById("form-module").addEventListener("submit", (e) => {
+    document.getElementById("form-module")?.addEventListener("submit", (e) => {
       e.preventDefault(); const f = e.target;
       const metrics = [parseMetric(f.metric1.value), parseMetric(f.metric2.value)].filter(Boolean);
       const upcoming = f.upcomingDate.value && f.upcomingTitle.value.trim() ? [{ title: f.upcomingTitle.value.trim(), date: f.upcomingDate.value }] : [];
@@ -2154,8 +2611,8 @@
       if (i >= 0) state.modules[i] = pl; else state.modules.push(pl);
       saveState(); closeModal("modal-module"); renderAll(); playChime("save"); showToast(i >= 0 ? "模块已更新" : "新模块已装上");
     });
-    document.getElementById("btn-delete-module").addEventListener("click", () => {
-      const id = document.getElementById("form-module").id.value;
+    document.getElementById("btn-delete-module")?.addEventListener("click", () => {
+      const id = document.getElementById("form-module")?.id.value;
       state.modules = state.modules.filter((x) => x.id !== id);
       saveState(); closeModal("modal-module"); renderAll(); playChime("delete"); showToast("已卸下模块");
     });
@@ -2164,6 +2621,7 @@
   }
 
   hydrateIcons();
+  initClaySelects();
   bindEvents();
   renderAll();
   startLiveClocks();

@@ -46,6 +46,13 @@
       <main class="app-views" id="app-views">
         <!-- TAB 1: 营地（极简治愈总览） -->
         <section class="view active" id="view-home" data-tab="home">
+          <div class="workshop-promo-bar" id="workshop-promo-bar" hidden>
+            <div class="wp-copy">
+              <strong>工坊上新：游戏屋（3 款小游戏）</strong>
+              <span>点右下角「工坊 → 盖小屋」添加</span>
+            </div>
+            <button type="button" class="wp-close" id="btn-dismiss-promo" aria-label="关闭提示">×</button>
+          </div>
           <div class="px-card hero-card">
             <div class="camp-bg" id="camp-bg"></div>
             <div class="hero-dialogue">
@@ -108,6 +115,15 @@
             </button>
           </div>
 
+          <button type="button" class="px-card home-game-card" id="home-game-card" hidden>
+            <div class="hgc-ico"><span class="ico-sm" data-ico="spark"></span></div>
+            <div class="hgc-copy">
+              <strong>游戏屋</strong>
+              <span>叠高塔 · 探险 · 村口垂钓</span>
+            </div>
+            <span class="hgc-arrow">›</span>
+          </button>
+
           <p class="home-quiet-note" id="home-since-note"></p>
         </section>
 
@@ -132,7 +148,7 @@
           <div class="quest-list" id="quest-list"></div>
         </section>
 
-        <!-- TAB 3: 钱袋（极简标题 + 首次余额引导 + 人民币 ¥ + 总览图） -->
+        <!-- TAB 3: 钱袋（资产 vs 负债 清晰两栏 + 一屏盘点） -->
         <section class="view" id="view-assets" data-tab="assets" hidden>
           <div class="view-head">
             <div>
@@ -140,20 +156,23 @@
             </div>
             <div class="head-btn-group">
               <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-toggle-finance-chart">总览</button>
-              <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-add-asset">+ 账户</button>
+              <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-toggle-snapshot-card">盘点</button>
+              <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-add-asset">+ 添加</button>
             </div>
           </div>
-          <div class="px-card init-balance-card" id="init-balance-card" hidden>
-            <div class="init-bal-head">先记下现在大概有多少</div>
-            <div class="note-row">
-              <select id="init-bal-cat" class="init-bal-sel">
-                <option value="cash">微信/支付宝</option>
-                <option value="other">银行卡</option>
-                <option value="invest">存款/理财</option>
-              </select>
-              <input type="number" id="init-bal-amount" step="0.01" min="0" placeholder="¥ 余额" />
-              <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-init-bal-save">保存</button>
+          <div class="px-card snapshot-bal-card" id="snapshot-bal-card" hidden>
+            <div class="tile-head">
+              <span class="tile-lbl">一屏盘点</span>
+              <button type="button" class="mini-del-btn" id="btn-close-snapshot-card" aria-label="收起">×</button>
             </div>
+            <div class="snap-grid">
+              <label class="snap-row"><span>微信 / 支付宝</span><input type="number" id="snap-cash" step="0.01" min="0" placeholder="¥ 0" /></label>
+              <label class="snap-row"><span>银行卡</span><input type="number" id="snap-other" step="0.01" min="0" placeholder="¥ 0" /></label>
+              <label class="snap-row"><span>存款 / 理财</span><input type="number" id="snap-invest" step="0.01" min="0" placeholder="¥ 0" /></label>
+              <label class="snap-row"><span>借出（应收）</span><input type="number" id="snap-lend" step="0.01" min="0" placeholder="¥ 0" /></label>
+              <label class="snap-row is-debt"><span>负债（待还）</span><input type="number" id="snap-debt" step="0.01" min="0" placeholder="¥ 0" /></label>
+            </div>
+            <button type="button" class="px-btn px-btn-clay full-btn" id="btn-snap-save">保存盘点</button>
           </div>
           <div class="px-card asset-hero">
             <div class="tile-head">
@@ -161,7 +180,11 @@
               <span class="delta-chip neutral" id="asset-hero-delta">--</span>
             </div>
             <div class="asset-hero-val" id="asset-hero-net">--</div>
-            <div class="asset-hero-sub" id="asset-hero-sub">总资产 ¥0 · 待还 ¥0</div>
+            <div class="asset-split-row">
+              <span class="asset-pill gross">资产 <strong id="hero-gross-val">¥0</strong></span>
+              <span class="asset-pill debt">负债 <strong id="hero-debt-val">¥0</strong></span>
+            </div>
+            <div class="asset-hero-sub" id="asset-hero-sub" hidden></div>
             <div class="px-stack-bar" id="asset-bar"></div>
             <div class="month-stat-row">
               <span>本月收入 <strong id="month-income">¥0</strong></span>
@@ -197,11 +220,20 @@
               <button type="button" class="chip" data-cat="娱乐">娱乐</button>
               <button type="button" class="chip" data-cat="工资">工资</button>
             </div>
+            <div class="tx-acct-row">
+              <span class="tx-acct-lbl" id="tx-acct-lbl">扣款账户</span>
+              <select id="tx-account-select">
+                <option value="cash">微信 / 支付宝</option>
+                <option value="other">银行卡</option>
+                <option value="invest">存款 / 理财</option>
+                <option value="debt">信用卡 / 待还</option>
+              </select>
+            </div>
           </div>
 
-          <div class="section-mini-head"><span>账户余额</span></div>
+          <div class="section-mini-head"><span>资产</span></div>
           <div class="asset-list" id="asset-list"></div>
-          <div class="section-mini-head" id="debt-section-head" hidden><span>待还 / 借款</span></div>
+          <div class="section-mini-head" id="debt-section-head" hidden><span>负债</span></div>
           <div class="asset-list" id="debt-list"></div>
           <div class="section-mini-head"><span>近期流水</span></div>
           <div class="tx-list" id="tx-list"></div>
@@ -285,6 +317,67 @@
           <div class="sleep-log-list" id="sleep-log-list"></div>
         </section>
 
+        <!-- 独立详页：游戏屋（3 款单机无限高分小游戏） -->
+        <section class="view" id="view-games" data-tab="games" hidden>
+          <div id="games-hub">
+            <div class="view-head">
+              <div>
+                <h1 class="view-title">游戏屋</h1>
+                <p class="view-sub">单机无限高分 · 记录各自最高分</p>
+              </div>
+              <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-games-back-home">← 营地</button>
+            </div>
+            <div class="games-grid">
+              <button type="button" class="px-card game-entry-card" data-launch-game="stack">
+                <div class="ge-head"><strong>叠高塔</strong><span class="badge-tag ok" id="best-stack">最高 0</span></div>
+                <p>踩着晚霞一层层往天上摞，看看能摸到几颗星星</p>
+              </button>
+              <button type="button" class="px-card game-entry-card" data-launch-game="run">
+                <div class="ge-head"><strong>探险</strong><span class="badge-tag ok" id="best-run">最高 0</span></div>
+                <p>迎着落日和一阵小雨往前跑，矮石轻跳，高桩连点</p>
+              </button>
+              <button type="button" class="px-card game-entry-card" data-launch-game="fish">
+                <div class="ge-head"><strong>村口垂钓</strong><span class="badge-tag ok" id="best-fish">0 / 10</span></div>
+                <p>坐木栈道等一口咬钩，卖鱼换贝壳，攒根好竿钓传说</p>
+              </button>
+            </div>
+          </div>
+          <div id="games-stage" hidden>
+            <div class="game-topbar">
+              <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-game-exit">← 返回</button>
+              <div class="game-stats">
+                <span id="game-score-wrap"><span id="game-score-lbl">得分</span> <strong id="game-score-now">0</strong></span>
+                <span id="game-best-wrap"><span id="game-best-lbl">最高</span> <strong id="game-score-best">0</strong></span>
+              </div>
+              <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-game-restart">重开</button>
+            </div>
+            <div class="game-canvas-wrap">
+              <canvas id="game-canvas"></canvas>
+              <div class="game-over-mask" id="game-over-mask" hidden>
+                <div class="go-card">
+                  <h3>本局结束</h3>
+                  <p>得分 <strong id="go-final-score">0</strong> · 最高 <strong id="go-final-best">0</strong></p>
+                  <button type="button" class="px-btn px-btn-clay full-btn" id="btn-go-retry">再来一局</button>
+                </div>
+              </div>
+            </div>
+            <div class="fish-dock-bar" id="fish-dock-bar" hidden>
+              <button type="button" class="fish-dock-btn" data-fish-tab="bag">
+                <strong>鱼篓</strong>
+                <span id="fish-dock-bag">0 条</span>
+              </button>
+              <button type="button" class="fish-dock-btn" data-fish-tab="shop">
+                <strong>渔具铺<i class="fish-dot" id="fish-shop-dot" hidden></i></strong>
+                <span id="fish-dock-rod">旧竹竿</span>
+              </button>
+              <button type="button" class="fish-dock-btn" data-fish-tab="dex">
+                <strong>展览馆</strong>
+                <span id="fish-dock-dex">0 / 10</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
         <!-- TAB 5: 工坊与设置 -->
         <section class="view" id="view-modules" data-tab="modules" hidden>
           <div class="view-head">
@@ -333,9 +426,6 @@
             <button type="button" class="setting-row" id="action-edit-profile">
               <span>编辑角色档案与目标</span><span>›</span>
             </button>
-            <button type="button" class="setting-row" id="action-replay-onboarding">
-              <span>重新体验建档与文字演变</span><span>›</span>
-            </button>
             <button type="button" class="setting-row" id="action-view-cover">
               <span>回到封面页</span><span>›</span>
             </button>
@@ -351,6 +441,7 @@
             <input type="file" id="import-file" accept=".json,application/json" hidden />
           </div>
           <p class="brand-foot">OPTIVIBE</p>
+          <p class="privacy-foot">数据仅保存在本机浏览器，建议定期导出备份</p>
         </section>
       </main>
 
@@ -360,7 +451,7 @@
         <button type="button" class="nav-btn" data-tab="quests"><span class="nav-ico" data-ico="quest"></span><span>待办</span></button>
         <button type="button" class="nav-btn" data-tab="assets"><span class="nav-ico" data-ico="bag"></span><span>钱袋</span></button>
         <button type="button" class="nav-btn" data-tab="diary"><span class="nav-ico" data-ico="diary"></span><span>日记</span></button>
-        <button type="button" class="nav-btn" data-tab="modules"><span class="nav-ico" data-ico="grid"></span><span>工坊</span></button>
+        <button type="button" class="nav-btn" data-tab="modules"><span class="nav-ico" data-ico="grid"></span><span>工坊</span><span class="nav-dot" id="nav-workshop-dot" hidden></span></button>
       </nav>
 
       <!-- ============== 极简封面（每次进入都展示） ============== -->
@@ -567,17 +658,21 @@
       </div>
       <form id="form-asset" class="sheet-body">
         <input type="hidden" name="id" />
+        <div class="px-seg full" id="asset-kind-seg">
+          <button type="button" class="active" data-kind="asset">资产</button>
+          <button type="button" data-kind="debt">负债</button>
+        </div>
         <div class="form-2">
           <label class="field">
             <span>分类</span>
-            <select name="category">
+            <select name="category" id="asset-cat-select">
               <option value="cash">微信 / 支付宝</option>
               <option value="other">银行卡</option>
               <option value="invest">存款 / 理财</option>
-              <option value="debt">待还 / 借款</option>
+              <option value="lend">借出</option>
             </select>
           </label>
-          <label class="field"><span>金额 (G)</span><input type="number" name="amount" min="0" step="0.01" required /></label>
+          <label class="field"><span>金额 (¥)</span><input type="number" name="amount" min="0" step="0.01" required /></label>
         </div>
         <div class="sheet-foot">
           <button type="button" class="px-btn px-btn-danger" id="btn-delete-asset" hidden>删除</button>
@@ -589,52 +684,78 @@
     </div>
   </div>
 
-  <!-- 弹窗：装备模块 -->
+  <!-- 弹窗：盖小屋（纯净货架，已清掉旧版奇怪表单与预设） -->
   <div class="modal-backdrop" id="modal-module" hidden>
     <div class="px-sheet" role="dialog" aria-modal="true">
       <div class="sheet-handle"></div>
       <div class="sheet-head">
-        <h3 id="modal-module-title">装上新模块</h3>
+        <h3>盖小屋</h3>
         <button type="button" class="sheet-x" data-close="modal-module">×</button>
       </div>
-      <form id="form-module" class="sheet-body">
-        <input type="hidden" name="id" />
-        <div class="chip-row" id="module-presets">
-          <button type="button" class="chip" data-preset="health">体力与作息</button>
-          <button type="button" class="chip" data-preset="fitness">健身房</button>
-          <button type="button" class="chip" data-preset="reading">读书角</button>
-          <button type="button" class="chip" data-preset="side">副业工坊</button>
-          <button type="button" class="chip" data-preset="ai">AI 小工坊</button>
+      <div class="sheet-body">
+        <div class="shelf-item">
+          <div class="shelf-ico"><span class="ico-sm" data-ico="spark"></span></div>
+          <div class="shelf-copy">
+            <strong>游戏屋</strong>
+            <span>叠高塔 · 探险 · 村口垂钓</span>
+          </div>
+          <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-install-gamehouse">装上</button>
         </div>
-        <div class="form-2">
-          <label class="field"><span>模块名字</span><input type="text" name="title" required maxlength="18" /></label>
-          <label class="field">
-            <span>图标</span>
-            <select name="icon">
-              <option value="potion">药水</option>
-              <option value="dumbbell">哑铃</option>
-              <option value="book">书本</option>
-              <option value="spark">星芒</option>
-              <option value="chest">宝箱</option>
-              <option value="sword">长剑</option>
-            </select>
-          </label>
+        <p class="shelf-empty-tip">更多小屋待更新</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：村口垂钓内嵌面板（鱼篓卖鱼 / 渔具铺 / 展览馆） -->
+  <div class="modal-backdrop" id="modal-fish-dex" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div>
+          <h3 id="fish-panel-title">村口渔摊</h3>
+          <p class="sheet-sub" id="fish-dex-sub">贝壳 0 · 已收集 0 / 10</p>
         </div>
-        <label class="field"><span>一句话近况</span><input type="text" name="summary" required maxlength="60" /></label>
-        <div class="form-2">
-          <label class="field"><span>属性 1（名: 值）</span><input type="text" name="metric1" /></label>
-          <label class="field"><span>属性 2（名: 值）</span><input type="text" name="metric2" /></label>
+        <button type="button" class="sheet-x" data-close="modal-fish-dex">×</button>
+      </div>
+      <div class="sheet-body">
+        <div class="px-seg full" id="fish-panel-seg">
+          <button type="button" class="active" data-fish-panel="bag">鱼篓卖鱼</button>
+          <button type="button" data-fish-panel="shop">渔具铺</button>
+          <button type="button" data-fish-panel="dex">展览馆</button>
         </div>
-        <div class="form-2">
-          <label class="field"><span>最近变化</span><input type="text" name="delta" maxlength="24" /></label>
-          <label class="field"><span>提醒日期</span><input type="date" name="upcomingDate" /></label>
+        <div id="fish-panel-bag">
+          <div class="fish-panel-list" id="fish-bag-list"></div>
+          <button type="button" class="px-btn px-btn-clay full-btn" id="btn-sell-all-fish" style="margin-top:8px;">全部卖出</button>
         </div>
-        <label class="field"><span>提醒事件名</span><input type="text" name="upcomingTitle" maxlength="32" /></label>
+        <div id="fish-panel-shop" hidden>
+          <div class="fish-panel-list" id="fish-shop-list"></div>
+        </div>
+        <div id="fish-panel-dex" hidden>
+          <div class="fish-dex-grid" id="fish-dex-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：睡眠补记（同画风暖陶弹窗，替代系统 prompt） -->
+  <div class="modal-backdrop" id="modal-sleep-manual" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>补记睡眠</h3>
+        <button type="button" class="sheet-x" data-close="modal-sleep-manual">×</button>
+      </div>
+      <form id="form-sleep-manual" class="sheet-body">
+        <label class="field"><span>睡眠时长（小时）</span><input type="number" id="sleep-manual-hours" min="0.5" max="24" step="0.5" value="7.5" required /></label>
+        <div class="chip-row" id="sleep-manual-chips">
+          <button type="button" class="chip" data-shrs="6">6 小时</button>
+          <button type="button" class="chip active" data-shrs="7.5">7.5 小时</button>
+          <button type="button" class="chip" data-shrs="8">8 小时</button>
+          <button type="button" class="chip" data-shrs="9">9 小时</button>
+        </div>
         <div class="sheet-foot">
-          <button type="button" class="px-btn px-btn-danger" id="btn-delete-module" hidden>卸下</button>
-          <div class="spacer"></div>
-          <button type="button" class="px-btn px-btn-cream" data-close="modal-module">取消</button>
-          <button type="submit" class="px-btn px-btn-clay">装上</button>
+          <button type="button" class="px-btn px-btn-cream" data-close="modal-sleep-manual">取消</button>
+          <button type="submit" class="px-btn px-btn-clay">保存</button>
         </div>
       </form>
     </div>
@@ -666,6 +787,7 @@
 
   <script src="pixel-art.js"></script>
   <script src="schema.js"></script>
+  <script src="games.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
