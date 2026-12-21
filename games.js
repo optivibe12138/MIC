@@ -899,8 +899,8 @@ window.OptivibeGames = (function () {
             }
           }
           for (const o of obs) {
-            // 修复 bug：低悬旗幡木梁不可从上方翻越，必须下滑钻过去！
-            const hitTop = o.kind === "overhead" ? 0 : o.y + 3;
+            // 修复 bug：低悬旗幡木梁封顶至屏幕外（hitTop = -999），任何二段跳都无法从上方跳过，必须下滑钻过去！
+            const hitTop = o.kind === "overhead" ? -999 : o.y + 3;
             const hitBot = o.y + o.h - 2;
             if (hx < o.x + o.w - 3 && hx + hw > o.x + 3 && hy < hitBot && hy + hh > hitTop) {
               over = true; vibe(24); sfx(getSettings, 220, 110, 0.36, 0.24, "sine");
@@ -1167,19 +1167,27 @@ window.OptivibeGames = (function () {
         ctx.restore();
 
         const startX = px + lean + handX + 4, startY = baseY + handY + 2;
-        const bend = state === "reeling" ? 28 + Math.sin(now * 0.025) * 4 : state === "bite" ? 16 : state === "idle" ? 4 : 6;
-        const tipX = state === "caught" ? startX + 36 : W * 0.44;
-        const tipY = state === "caught" ? startY - 56 : H * 0.27 + bend;
-        const ctrlX = (startX + tipX) * 0.52, ctrlY = Math.min(startY, tipY) - 24 + bend * 0.35;
+        const isRaised = state === "caught" || state === "idle" || state === "escaped";
+        const bend = state === "reeling" ? 28 + Math.sin(now * 0.025) * 4 : state === "bite" ? 16 : isRaised ? 2 : 6;
+        // 钓完鱼/待抛竿时鱼竿高高抬起，一眼就能看出还没下竿；点击抛竿后才落杆垂线
+        const tipX = isRaised ? startX + (state === "caught" ? 26 : 38) : W * 0.44;
+        const tipY = isRaised ? startY - (state === "caught" ? 76 : 64) : H * 0.27 + bend;
+        const ctrlX = (startX + tipX) * 0.52, ctrlY = Math.min(startY, tipY) - (isRaised ? 8 : 24) + bend * 0.35;
 
         ctx.strokeStyle = rod.color; ctx.lineWidth = 4; ctx.lineCap = "square";
         ctx.beginPath(); ctx.moveTo(startX, startY); ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY); ctx.stroke();
         ctx.fillStyle = rod.trim;
-        ctx.fillRect(Math.round(ctrlX - 2), Math.round(ctrlY + 12), 4, 4);
+        ctx.fillRect(Math.round(ctrlX - 2), Math.round(ctrlY + (isRaised ? 4 : 12)), 4, 4);
         ctx.fillRect(Math.round(tipX - 2), Math.round(tipY - 2), 4, 4);
-        if (state !== "idle" && state !== "caught") {
-          ctx.strokeStyle = "rgba(248,248,244,0.7)"; ctx.lineWidth = 1.4;
+        if (state === "waiting" || state === "bite" || state === "reeling") {
+          ctx.strokeStyle = "rgba(248,248,244,0.72)"; ctx.lineWidth = 1.4;
           ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(bobX, bobY); ctx.stroke();
+        } else {
+          // 抬竿待机时挂着短垂线与小红漂，清楚表达「收竿中，点一下再抛」
+          ctx.strokeStyle = "rgba(248,248,244,0.58)"; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(tipX, tipY + 18); ctx.stroke();
+          ctx.fillStyle = "#d45d4a"; ctx.fillRect(Math.round(tipX - 3), Math.round(tipY + 18), 6, 4);
+          ctx.fillStyle = "#f5efe5"; ctx.fillRect(Math.round(tipX - 3), Math.round(tipY + 22), 6, 3);
         }
       };
 
