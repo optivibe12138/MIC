@@ -1317,7 +1317,7 @@
     const grid = document.getElementById("modules-grid");
     if (!grid) return;
     if (state.gameHouseInstalled) {
-      grid.innerHTML = `<article class="px-card equip-card" data-open-gamehouse="1"><div class="equip-head"><div class="equip-left"><div class="equip-icon-box">${P.icon("spark", 19)}</div><div class="equip-name">游戏屋</div></div><div style="display:flex;gap:6px;"><button type="button" class="px-btn px-btn-clay px-btn-sm" data-gh-act="open">打开</button><button type="button" class="px-btn px-btn-cream px-btn-sm" data-gh-act="remove">卸下</button></div></div><p class="equip-summary">叠高塔 · 探险 · 村口垂钓</p></article>`;
+      grid.innerHTML = `<article class="px-card equip-card" data-open-gamehouse="1"><div class="equip-head"><div class="equip-left"><div class="equip-icon-box">${P.icon("spark", 19)}</div><div class="equip-name">游戏屋</div></div><div style="display:flex;gap:6px;"><button type="button" class="px-btn px-btn-clay px-btn-sm" data-gh-act="open">打开</button><button type="button" class="px-btn px-btn-cream px-btn-sm" data-gh-act="remove">卸下</button></div></div><p class="equip-summary">叠高塔 · 村外跑酷 · 村口垂钓</p></article>`;
     } else {
       grid.innerHTML = `<div class="empty-tip">还没有小屋，点右上角「+ 盖小屋」添加。</div>`;
     }

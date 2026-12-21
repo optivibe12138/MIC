@@ -1,9 +1,9 @@
 /* ==========================================================
-   OPTIVIBE · 游戏屋（3 款暖陶像素风单机游戏）
-   默认音频规范：全链路纯振荡器 + 90Hz 高通 / 1020Hz 低通降噪，无白噪声底噪。
-   1. 叠高塔 (stack) — 晚霞村落 → 云海 → 星夜渐进 + 砌砖质感 + 炊烟与树林
-   2. 探险 (run)     — 固定唯美晚霞牧野 + 三层视差 + 动态阵雨（单跳/二段跳）
-   3. 村口垂钓 (fish) — 实时晚霞/细雨 + 贝壳币闭环 + 神秘剪影溜鱼 + 鱼竿解锁制
+   OPTIVIBE · 游戏屋（3 款暖陶像素风单机游戏 · 独立光影色盘 + 鲜活降噪音效）
+   默认音频规范：全链路纯振荡器 + 88Hz 高通 / 1100Hz 低通降噪 + 柔和压缩，零白噪声底噪。
+   1. 叠高塔 (stack)   — 晴蓝暖金晨光 → 午后 → 暮色 → 星夜（云端村落 + 炊烟 + 砌砖质感）
+   2. 村外跑酷 (run)   — 琥珀珊瑚晚霞牧野 + 动态阵雨（单/二段跳 + 下滑滑铲/快落 + 金豆 + 防死局物理间距）
+   3. 村口垂钓 (fish)  — 青岚薄雾碧湖 + 烟雨（坐姿垂钓者 + 10 种独立像素鱼 + 贝壳币 + 神秘溜鱼 + 鱼竿解锁制）
    ========================================================== */
 
 window.OptivibeGames = (function () {
@@ -172,7 +172,6 @@ window.OptivibeGames = (function () {
     },
   ];
 
-  // 溜鱼槽神秘游鱼轮廓（隐藏真身，保留未知感）
   const MYSTERY_FISH_GRID = [
     "....ddddd...",
     ".dddbbbbbb..",
@@ -182,9 +181,7 @@ window.OptivibeGames = (function () {
     "....ddddd...",
   ];
 
-  function fishById(id) {
-    return FISH_SPECIES.find((f) => f.id === id) || FISH_SPECIES[0];
-  }
+  function fishById(id) { return FISH_SPECIES.find((f) => f.id === id) || FISH_SPECIES[0]; }
 
   function loadFishDex() {
     const raw = loadJson(FISH_KEY, {});
@@ -198,12 +195,10 @@ window.OptivibeGames = (function () {
     };
   }
   function saveFishDex(dex) { saveJson(FISH_KEY, dex); return dex; }
-
   function getRodInfo(dexOrNull) {
     const dex = dexOrNull && typeof dexOrNull === "object" ? dexOrNull : loadFishDex();
     return RODS.find((r) => r.id === dex.equippedRod) || RODS[0];
   }
-
   function recordFish(sp, cm) {
     const dex = loadFishDex();
     const isNew = !dex.caught[sp.id];
@@ -214,7 +209,6 @@ window.OptivibeGames = (function () {
     saveFishDex(dex);
     return { isNew, dex };
   }
-
   function sellFish(fishId, qty = 1) {
     const dex = loadFishDex();
     const have = dex.bag[fishId] || 0;
@@ -228,7 +222,6 @@ window.OptivibeGames = (function () {
     saveFishDex(dex);
     return { sold: n, earned, dex };
   }
-
   function sellAllFish() {
     const dex = loadFishDex();
     let earned = 0, sold = 0;
@@ -241,48 +234,37 @@ window.OptivibeGames = (function () {
     saveFishDex(dex);
     return { sold, earned, dex };
   }
-
   function buyOrEquipRod(rodId) {
     const dex = loadFishDex();
     const rod = RODS.find((r) => r.id === rodId);
     if (!rod) return { ok: false, reason: "找不到该鱼竿", dex };
     if (dex.ownedRods.includes(rodId)) {
-      dex.equippedRod = rodId;
-      saveFishDex(dex);
+      dex.equippedRod = rodId; saveFishDex(dex);
       return { ok: true, action: "equip", rod, dex };
     }
     if (dex.coins < rod.price) return { ok: false, reason: `贝壳不足，还差 ${rod.price - dex.coins}`, dex };
-    dex.coins -= rod.price;
-    dex.ownedRods.push(rodId);
-    dex.equippedRod = rodId;
+    dex.coins -= rod.price; dex.ownedRods.push(rodId); dex.equippedRod = rodId;
     saveFishDex(dex);
     return { ok: true, action: "buy", rod, dex };
   }
-
   function fishBagCount(dex) {
     return Object.values(dex.bag || {}).reduce((s, n) => s + (Number(n) || 0), 0);
   }
-
   function fishSvg(sp, size = 42, silhouette = false) {
-    const rows = sp.grid;
-    const h = rows.length, w = rows[0].length;
+    const rows = sp.grid, h = rows.length, w = rows[0].length;
     let rects = "";
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const ch = rows[y][x];
         if (ch === ".") continue;
-        const fill = silhouette ? "#6b5a4f" : (sp.palette[ch] || "#c99a74");
-        rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}"/>`;
+        rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${silhouette ? "#6b5a4f" : (sp.palette[ch] || "#c99a74")}"/>`;
       }
     }
-    const pxH = Math.round((size * h) / w);
-    return `<svg class="px-svg" width="${size}" height="${pxH}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
+    return `<svg class="px-svg" width="${size}" height="${Math.round((size * h) / w)}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
   }
-
   function shellSvg(size = 13) {
     return `<svg class="px-svg" width="${size}" height="${size}" viewBox="0 0 10 9" shape-rendering="crispEdges" aria-hidden="true" style="vertical-align:-2px;"><rect x="3" y="1" width="4" height="1" fill="#f5e6d3"/><rect x="1" y="2" width="8" height="2" fill="#e8c3a9"/><rect x="0" y="4" width="10" height="2" fill="#d9a07b"/><rect x="2" y="6" width="6" height="2" fill="#c27652"/><rect x="4" y="2" width="1" height="5" fill="#fff6eb"/><rect x="6" y="3" width="1" height="4" fill="#b36544"/></svg>`;
   }
-
   function rodSvg(rod, size = 32) {
     return `<svg class="px-svg" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
       <rect x="2" y="13" width="2" height="2" fill="${rod.trim}"/>
@@ -295,7 +277,6 @@ window.OptivibeGames = (function () {
       <rect x="12" y="10" width="3" height="2" fill="#d45d4a"/>
     </svg>`;
   }
-
   function drawGridCanvas(ctx, rows, palette, cx, cy, scale = 2.4) {
     const h = rows.length, w = rows[0].length;
     const ox = -(w * scale) / 2, oy = -(h * scale) / 2;
@@ -309,13 +290,8 @@ window.OptivibeGames = (function () {
     }
   }
 
-  /* ---------- 默认降噪纯净音频引擎（无底噪 · 温和低通 · 丝滑淡入淡出） ---------- */
-  let gCtx = null;
-  let gMaster = null;
-  let gBgmGain = null;
-  let gSfxBus = null;
-  let gBgmTimer = null;
-  let gBgmStep = 0;
+  /* ---------- 鲜活且零底噪的独立音频引擎 ---------- */
+  let gCtx = null, gMaster = null, gBgmGain = null, gSfxBus = null, gBgmTimer = null, gBgmStep = 0;
 
   function ensureAudio(getSettings) {
     const s = getSettings ? getSettings() : { sound: true, soundVolume: "mid" };
@@ -325,25 +301,22 @@ window.OptivibeGames = (function () {
     if (!gCtx) {
       gCtx = new Ctx();
       const hpf = gCtx.createBiquadFilter();
-      hpf.type = "highpass"; hpf.frequency.value = 90; hpf.Q.value = 0.22;
+      hpf.type = "highpass"; hpf.frequency.value = 88; hpf.Q.value = 0.22;
       const lpf = gCtx.createBiquadFilter();
-      lpf.type = "lowpass"; lpf.frequency.value = 1020; lpf.Q.value = 0.25;
+      lpf.type = "lowpass"; lpf.frequency.value = 1100; lpf.Q.value = 0.25;
       const comp = gCtx.createDynamicsCompressor();
       comp.threshold.value = -14; comp.ratio.value = 2.0;
-      gMaster = gCtx.createGain();
-      gMaster.gain.value = 0.78;
+      gMaster = gCtx.createGain(); gMaster.gain.value = 0.82;
       hpf.connect(lpf); lpf.connect(comp); comp.connect(gMaster); gMaster.connect(gCtx.destination);
       gSfxBus = hpf;
 
-      gBgmGain = gCtx.createGain();
-      gBgmGain.gain.value = 0.0001;
+      gBgmGain = gCtx.createGain(); gBgmGain.gain.value = 0.0001;
       const bgmLpf = gCtx.createBiquadFilter();
-      bgmLpf.type = "lowpass"; bgmLpf.frequency.value = 860; bgmLpf.Q.value = 0.2;
-      gBgmGain.connect(bgmLpf);
-      bgmLpf.connect(hpf);
+      bgmLpf.type = "lowpass"; bgmLpf.frequency.value = 920; bgmLpf.Q.value = 0.2;
+      gBgmGain.connect(bgmLpf); bgmLpf.connect(hpf);
     }
-    const volMap = { low: 0.42, mid: 0.78, high: 1.0 };
-    gMaster.gain.setTargetAtTime(volMap[s.soundVolume] || 0.78, gCtx.currentTime, 0.08);
+    const volMap = { low: 0.44, mid: 0.82, high: 1.04 };
+    gMaster.gain.setTargetAtTime(volMap[s.soundVolume] || 0.82, gCtx.currentTime, 0.08);
     if (gCtx.state === "suspended") gCtx.resume();
     return gSfxBus;
   }
@@ -357,7 +330,7 @@ window.OptivibeGames = (function () {
     osc.frequency.setValueAtTime(freq, t);
     if (endFreq && endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(55, endFreq), t + dur);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.028, dur * 0.25));
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.022, dur * 0.24));
     g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     osc.connect(g); g.connect(target);
     osc.start(t); osc.stop(t + dur + 0.04);
@@ -387,26 +360,32 @@ window.OptivibeGames = (function () {
     const now = gCtx.currentTime;
     gBgmGain.gain.cancelScheduledValues(now);
     gBgmGain.gain.setValueAtTime(0.0001, now);
-    gBgmGain.gain.linearRampToValueAtTime(0.82, now + 0.85);
+    gBgmGain.gain.linearRampToValueAtTime(0.86, now + 0.7);
 
     const BGM_DATA = {
+      // 叠高塔：明亮轻快的晨光马林巴琶音（C - G - Am - F）
       stack: {
-        ms: 560,
-        seq: [261.63, 329.63, 392.0, 493.88, 220.0, 261.63, 329.63, 392.0, 174.61, 220.0, 261.63, 329.63, 196.0, 246.94, 293.66, 392.0],
-        bass: [130.81, null, null, null, 110.0, null, null, null, 87.31, null, null, null, 98.0, null, null, null],
-        dur: 0.75, vol: 0.13, wave: "sine",
+        ms: 420,
+        seq:  [523.25, 392.0, 329.63, 440.0, 392.0, 293.66, 392.0, 493.88, 440.0, 329.63, 261.63, 392.0, 349.23, 261.63, 329.63, 440.0],
+        harm: [null, null, 659.25, null, null, null, 587.33, null, null, null, 523.25, null, null, null, 659.25, null],
+        bass: [130.81, null, 130.81, null, 98.0, null, 98.0, null, 110.0, null, 110.0, null, 87.31, null, 87.31, null],
+        dur: 0.52, vol: 0.14, wave: "sine",
       },
+      // 村外跑酷：充满活力的晚霞行进拨弦（G - D - Em - C）
       run: {
-        ms: 350,
-        seq: [392.0, 493.88, 587.33, 493.88, 440.0, 523.25, 587.33, 440.0, 329.63, 392.0, 493.88, 392.0, 261.63, 329.63, 392.0, 493.88],
+        ms: 270,
+        seq:  [392.0, 493.88, 587.33, 659.25, 587.33, 493.88, 440.0, 587.33, 329.63, 493.88, 587.33, 493.88, 261.63, 392.0, 523.25, 493.88],
+        harm: [null, null, 392.0, null, null, null, 293.66, null, null, null, 329.63, null, null, null, 392.0, null],
         bass: [196.0, null, 196.0, null, 146.83, null, 146.83, null, 164.81, null, 164.81, null, 130.81, null, 196.0, null],
-        dur: 0.32, vol: 0.11, wave: "triangle",
+        dur: 0.28, vol: 0.12, wave: "triangle",
       },
+      // 村口垂钓：青岚碧湖五声古风拨弦 + 偶然轻盈水滴泛音
       fish: {
-        ms: 940,
-        seq: [293.66, 369.99, 440.0, 554.37, 246.94, 293.66, 369.99, 440.0, 196.0, 246.94, 293.66, 369.99, 220.0, 277.18, 329.63, 440.0],
-        bass: [146.83, null, null, null, 123.47, null, null, null, 98.0, null, null, null, 110.0, null, null, null],
-        dur: 1.45, vol: 0.13, wave: "sine",
+        ms: 680,
+        seq:  [293.66, 329.63, 440.0, 587.33, 440.0, 329.63, 246.94, 329.63, 392.0, 493.88, 392.0, 293.66, 220.0, 293.66, 392.0, 440.0],
+        harm: [null, null, null, 880.0, null, null, null, 659.25, null, null, null, 783.99, null, null, null, 659.25],
+        bass: [146.83, null, null, null, 146.83, null, 123.47, null, 98.0, null, null, null, 110.0, null, null, null],
+        dur: 1.05, vol: 0.13, wave: "sine",
       },
     };
     const cfg = BGM_DATA[gameId] || BGM_DATA.stack;
@@ -416,7 +395,8 @@ window.OptivibeGames = (function () {
       const i = gBgmStep % cfg.seq.length;
       gBgmStep += 1;
       note(gBgmGain, cfg.seq[i], 0, cfg.dur, cfg.vol, cfg.wave);
-      if (cfg.bass[i]) note(gBgmGain, cfg.bass[i], 0, cfg.dur * 1.4, cfg.vol * 0.72, "sine");
+      if (cfg.harm && cfg.harm[i]) note(gBgmGain, cfg.harm[i], 0.04, cfg.dur * 0.72, cfg.vol * 0.42, "sine");
+      if (cfg.bass[i]) note(gBgmGain, cfg.bass[i], 0, cfg.dur * 1.25, cfg.vol * 0.68, "sine");
     };
     playStep();
     gBgmTimer = setInterval(playStep, cfg.ms);
@@ -428,8 +408,7 @@ window.OptivibeGames = (function () {
     const k = Math.max(0, Math.min(1, t));
     return `rgb(${Math.round(lerp(c1[0], c2[0], k))},${Math.round(lerp(c1[1], c2[1], k))},${Math.round(lerp(c1[2], c2[2], k))})`;
   }
-
-  function fillSunsetSky(ctx, W, H, topCol, midCol, botCol) {
+  function fillSkyGrad(ctx, W, H, topCol, midCol, botCol) {
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, topCol);
     g.addColorStop(0.55, midCol);
@@ -445,18 +424,14 @@ window.OptivibeGames = (function () {
 
   function createGameController(canvas, gameId, callbacks) {
     const { onScore, onBest, onState, onFishCaught, getSettings, getAvatarId } = callbacks;
-    let rafId = null;
-    let dead = false;
-    let activeCleanup = null;
+    let rafId = null, dead = false, activeCleanup = null;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.parentElement.getBoundingClientRect();
     const W = Math.max(280, Math.round(rect.width) || 340);
     const H = Math.max(360, Math.round(rect.height) || 440);
-    canvas.style.width = `${W}px`;
-    canvas.style.height = `${H}px`;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
+    canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     canvas.style.touchAction = "none";
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -464,26 +439,23 @@ window.OptivibeGames = (function () {
     startGameBgm(gameId, getSettings);
     const setScore = (sc) => { onScore(sc); onBest(saveBest(gameId, sc)); };
 
-    /* ================= 1. 叠高塔 (stack) — 晚霞村落 → 云海 → 星夜 ================= */
+    /* ================= 1. 叠高塔 (stack) — 晴蓝暖金晨光 → 午后 → 暮色 → 星夜 ================= */
     function startStack() {
       const BH = 25;
       const baseW = Math.min(182, W * 0.56);
       let blocks = [{ x: (W - baseW) / 2, w: baseW, y: 0, color: "#9c6d4f" }];
-      let falling = [], particles = [], floats = [], smokes = [];
+      let falling = [], particles = [], floats = [], smokes = [], birds = [];
       let cur = null, dir = 1, score = 0, combo = 0, over = false, shake = 0, camY = 0, ring = 0;
-      let smokeTimer = 0, shooting = null;
-      let lastTs = performance.now();
+      let smokeTimer = 0, shooting = null, lastTs = performance.now();
 
       const clouds = [
-        { x: 24, y: 92, w: 68, s: 10 },
-        { x: W * 0.62, y: 142, w: 80, s: 7 },
-        { x: W * 0.25, y: 205, w: 56, s: 12 },
+        { x: 20, y: 88, w: 72, s: 12 },
+        { x: W * 0.58, y: 138, w: 84, s: 8 },
+        { x: W * 0.2, y: 200, w: 60, s: 14 },
       ];
+      for (let i = 0; i < 3; i++) birds.push({ x: W * (0.2 + i * 0.25), y: 74 + i * 28, sp: 24 + i * 7, ph: i * 1.4 });
       const stars = Array.from({ length: 28 }, (_, i) => ({
-        x: (i * 61 + 19) % W,
-        y: 16 + (i * 37) % Math.round(H * 0.6),
-        sz: i % 5 === 0 ? 3 : 2,
-        ph: i * 1.1,
+        x: (i * 61 + 19) % W, y: 16 + (i * 37) % Math.round(H * 0.6), sz: i % 5 === 0 ? 3 : 2, ph: i * 1.1,
       }));
 
       const spawnNext = () => {
@@ -516,31 +488,33 @@ window.OptivibeGames = (function () {
           onState("over", score);
           return;
         }
-
         const isPerfect = Math.abs(diff) <= 5.5;
         let placedX = left, placedW = ov;
         if (isPerfect) {
           placedX = top.x; placedW = cur.bonus ? Math.min(baseW, top.w + 18) : top.w;
           combo += 1; shake = 4; ring = 1; vibe(10);
-          sfx(getSettings, 392 + Math.min(combo, 6) * 40, 523 + Math.min(combo, 6) * 40, 0.22, 0.22, "triangle");
+          const fBase = 392 + Math.min(combo, 7) * 38;
+          sfx(getSettings, fBase, fBase * 1.25, 0.22, 0.2, "triangle");
+          sfx(getSettings, fBase * 1.5, fBase * 1.5, 0.28, 0.12, "sine", 0.06);
           floats.push({ x: placedX + placedW / 2, y: top.y + BH + 14, txt: combo > 1 ? `Perfect ×${combo}` : "Perfect!", life: 0.78, gold: true });
           for (let i = 0; i < 12; i++) {
             particles.push({ x: placedX + placedW / 2, y: top.y + BH, vx: (Math.random() - 0.5) * 160, vy: 30 + Math.random() * 100, life: 0.52, gold: true });
           }
         } else {
           combo = 0; shake = 1.5; vibe(6);
-          sfx(getSettings, 220, 145, 0.14, 0.18, "sine");
-          const fx = diff < 0 ? cur.x : right;
-          const fw = Math.abs(diff);
+          sfx(getSettings, 235, 145, 0.13, 0.18, "sine");
+          const fx = diff < 0 ? cur.x : right, fw = Math.abs(diff);
           if (fw > 2) falling.push({ x: fx, w: fw, y: top.y + BH, vy: 0, color: cur.color });
           for (let i = 0; i < 5; i++) {
             particles.push({ x: fx + fw / 2, y: top.y + BH, vx: (Math.random() - 0.5) * 70, vy: -10 + Math.random() * 40, life: 0.36, gold: false });
           }
         }
-
         blocks.push({ x: placedX, w: placedW, y: top.y + BH, color: cur.color, bonus: cur.bonus });
         score += 1; setScore(score);
-        if (cur.bonus) sfx(getSettings, 523, 784, 0.3, 0.2, "triangle");
+        if (cur.bonus) {
+          sfx(getSettings, 523, 784, 0.28, 0.2, "triangle");
+          sfx(getSettings, 784, 1046, 0.32, 0.14, "sine", 0.09);
+        }
         spawnNext();
       };
 
@@ -551,12 +525,10 @@ window.OptivibeGames = (function () {
 
       const drawBrick = (x, y, w, h, color, bonus = false) => {
         ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), h);
-        // 暖色顶部高光 & 底部阴影
-        ctx.fillStyle = bonus ? "rgba(255,250,200,0.45)" : "rgba(255,246,232,0.28)";
+        ctx.fillStyle = bonus ? "rgba(255,250,200,0.48)" : "rgba(255,246,232,0.3)";
         ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), 4);
-        ctx.fillStyle = "rgba(42,28,24,0.24)";
+        ctx.fillStyle = "rgba(42,28,24,0.22)";
         ctx.fillRect(Math.round(x), Math.round(y + h - 4), Math.round(w), 4);
-        // 细微砌砖缝隙
         ctx.fillStyle = "rgba(42,28,24,0.14)";
         for (let sx = 24; sx < w - 12; sx += 28) ctx.fillRect(Math.round(x + sx), Math.round(y + 4), 2, h - 8);
         ctx.strokeStyle = "#2d2622"; ctx.lineWidth = 2; ctx.strokeRect(Math.round(x), Math.round(y), Math.round(w), h);
@@ -578,123 +550,116 @@ window.OptivibeGames = (function () {
         particles = particles.filter((p) => p.life > 0);
         floats.forEach((fl) => { fl.y += 42 * dt; fl.life -= dt; });
         floats = floats.filter((fl) => fl.life > 0);
-        ring = Math.max(0, ring - dt * 2.1);
-        shake = Math.max(0, shake - dt * 22);
+        ring = Math.max(0, ring - dt * 2.1); shake = Math.max(0, shake - dt * 22);
 
         smokeTimer -= dt;
         if (smokeTimer <= 0) {
-          smokeTimer = 0.55;
-          smokes.push({ x: 46, y: 0, life: 2.2, drift: (Math.random() - 0.2) * 14 });
+          smokeTimer = 0.52;
+          smokes.push({ x: 46, y: 0, life: 2.2, drift: (Math.random() - 0.15) * 14 });
         }
-        smokes.forEach((sm) => { sm.y += 18 * dt; sm.x += sm.drift * dt; sm.life -= dt; });
+        smokes.forEach((sm) => { sm.y += 20 * dt; sm.x += sm.drift * dt; sm.life -= dt; });
         smokes = smokes.filter((sm) => sm.life > 0);
-
         clouds.forEach((c) => { c.x += c.s * dt; if (c.x > W + 20) c.x = -c.w - 10; });
+        birds.forEach((b) => { b.x += b.sp * dt; if (b.x > W + 20) b.x = -20; });
 
         const topY = blocks[blocks.length - 1].y;
         camY += (Math.max(0, topY - H * 0.44) - camY) * Math.min(1, dt * 6);
-        const skyT = Math.min(1, score / 28);
+        const skyT = Math.min(1, score / 32);
 
-        // 晚霞村落 → 暮色云海 → 星夜苍穹
-        const cTop = skyT < 0.5 ? lerpColor([108, 86, 128], [64, 52, 94], skyT * 2) : lerpColor([64, 52, 94], [28, 28, 52], (skyT - 0.5) * 2);
-        const cMid = skyT < 0.5 ? lerpColor([222, 138, 118], [166, 98, 118], skyT * 2) : lerpColor([166, 98, 118], [52, 42, 78], (skyT - 0.5) * 2);
-        const cBot = skyT < 0.5 ? lerpColor([247, 206, 156], [230, 146, 112], skyT * 2) : lerpColor([230, 146, 112], [86, 62, 92], (skyT - 0.5) * 2);
-        fillSunsetSky(ctx, W, H, cTop, cMid, cBot);
+        // 晴蓝暖金晨光 → 暮色 → 璀璨星夜（和另外两款彻底拉开）
+        const cTop = skyT < 0.5 ? lerpColor([106, 162, 204], [84, 96, 148], skyT * 2) : lerpColor([84, 96, 148], [26, 30, 56], (skyT - 0.5) * 2);
+        const cMid = skyT < 0.5 ? lerpColor([176, 214, 228], [198, 168, 168], skyT * 2) : lerpColor([198, 168, 168], [52, 48, 86], (skyT - 0.5) * 2);
+        const cBot = skyT < 0.5 ? lerpColor([247, 240, 220], [240, 198, 152], skyT * 2) : lerpColor([240, 198, 152], [78, 66, 98], (skyT - 0.5) * 2);
+        fillSkyGrad(ctx, W, H, cTop, cMid, cBot);
 
-        // 远景落日 / 月亮
-        const sunAlpha = Math.max(0, 1 - skyT * 1.4);
+        // 温暖晨日 / 星夜弯月
+        const sunAlpha = Math.max(0, 1 - skyT * 1.45);
         if (sunAlpha > 0.04) {
-          ctx.fillStyle = `rgba(255,214,132,${sunAlpha * 0.28})`;
-          ctx.fillRect(W - 92, H * 0.2 - 8, 52, 52);
-          ctx.fillStyle = `rgba(255,228,150,${sunAlpha * 0.92})`;
-          ctx.fillRect(W - 84, H * 0.2, 36, 36);
+          ctx.fillStyle = `rgba(255,232,150,${sunAlpha * 0.28})`;
+          ctx.fillRect(W - 88, 30, 48, 48);
+          ctx.fillStyle = `rgba(255,244,188,${sunAlpha * 0.95})`;
+          ctx.fillRect(W - 80, 38, 32, 32);
         }
-        if (score >= 12) {
-          const sa = Math.min(0.95, (score - 12) / 14);
+        if (score >= 16) {
+          const sa = Math.min(0.95, (score - 16) / 14);
           for (const st of stars) {
             const tw = 0.5 + 0.5 * Math.sin(now * 0.004 + st.ph);
             ctx.fillStyle = `rgba(255,244,210,${sa * tw})`;
             ctx.fillRect(st.x, st.y, st.sz, st.sz);
           }
-          ctx.fillStyle = `rgba(255,242,196,${sa})`;
-          ctx.fillRect(W - 62, 36, 22, 22);
+          ctx.fillStyle = `rgba(255,244,200,${sa})`; ctx.fillRect(W - 62, 36, 22, 22);
           ctx.fillStyle = cTop; ctx.fillRect(W - 55, 34, 18, 18);
-          if (!shooting && score >= 22 && Math.random() < 0.006) {
-            shooting = { x: W * 0.2, y: 34, life: 0.7 };
-          }
+          if (!shooting && score >= 24 && Math.random() < 0.006) shooting = { x: W * 0.18, y: 34, life: 0.7 };
           if (shooting) {
             shooting.x += 220 * dt; shooting.y += 90 * dt; shooting.life -= dt;
             ctx.fillStyle = `rgba(255,248,220,${Math.max(0, shooting.life)})`;
             ctx.fillRect(shooting.x, shooting.y, 16, 2);
             if (shooting.life <= 0) shooting = null;
           }
+        } else {
+          // 清晨飞鸟剪影
+          ctx.fillStyle = "rgba(62,82,98,0.55)";
+          for (const b of birds) {
+            const wing = Math.sin(now * 0.012 + b.ph) > 0 ? 0 : 2;
+            ctx.fillRect(Math.round(b.x), Math.round(b.y + wing), 4, 2);
+            ctx.fillRect(Math.round(b.x + 5), Math.round(b.y + wing), 4, 2);
+          }
         }
 
-        // 带晚霞阴影的立体像素云带
+        // 蓬松阳光白云
         for (const c of clouds) {
-          ctx.fillStyle = skyT > 0.65 ? "rgba(180,170,210,0.22)" : "rgba(255,236,216,0.62)";
+          ctx.fillStyle = skyT > 0.65 ? "rgba(180,176,214,0.22)" : "rgba(255,253,248,0.88)";
           ctx.fillRect(Math.round(c.x), Math.round(c.y), c.w, 10);
           ctx.fillRect(Math.round(c.x + 12), Math.round(c.y - 8), Math.round(c.w * 0.56), 9);
-          ctx.fillStyle = skyT > 0.65 ? "rgba(80,70,115,0.28)" : "rgba(184,116,120,0.34)";
+          ctx.fillStyle = skyT > 0.65 ? "rgba(80,76,120,0.24)" : "rgba(176,204,220,0.42)";
           ctx.fillRect(Math.round(c.x + 2), Math.round(c.y + 8), c.w - 4, 4);
         }
 
         ctx.save();
         ctx.translate(shake ? (Math.random() - 0.5) * shake : 0, shake ? (Math.random() - 0.5) * shake : 0);
-        const groundY = H - 56;
-        const gy = groundY + camY;
+        const groundY = H - 56, gy = groundY + camY;
 
-        // 远山剪影
         if (gy < H + 90) {
-          ctx.fillStyle = "#6e4e5c";
-          ctx.fillRect(0, gy - 54, W * 0.45, 54);
-          ctx.fillRect(W * 0.16, gy - 72, W * 0.2, 18);
+          ctx.fillStyle = "#8cb0a4";
+          ctx.fillRect(0, gy - 54, W * 0.44, 54);
+          ctx.fillRect(W * 0.14, gy - 72, W * 0.2, 18);
           ctx.fillRect(W * 0.55, gy - 48, W * 0.45, 48);
           ctx.fillRect(W * 0.68, gy - 68, W * 0.18, 20);
         }
+        ctx.fillStyle = "#7a5e48"; ctx.fillRect(0, gy, W, H + 60);
+        ctx.fillStyle = "#6ca35f"; ctx.fillRect(0, gy, W, 6);
+        ctx.fillStyle = "#4d7d44"; ctx.fillRect(0, gy + 5, W, 3);
 
-        // 地面土坡与草边
-        ctx.fillStyle = "#5c4338"; ctx.fillRect(0, gy, W, H + 60);
-        ctx.fillStyle = "#6d8c61"; ctx.fillRect(0, gy, W, 6);
-        ctx.fillStyle = "#4d6b43"; ctx.fillRect(0, gy + 5, W, 3);
-
-        // 左侧精致瓦顶小屋 + 炊烟烟囱 + 小木栅栏
         if (gy < H + 90) {
-          ctx.fillStyle = "#9c7056"; ctx.fillRect(10, gy - 28, 42, 28);
-          ctx.fillStyle = "#7a533c"; ctx.fillRect(42, gy - 42, 8, 16); // 砖烟囱
-          ctx.fillStyle = "#c25d42"; ctx.fillRect(4, gy - 36, 54, 9); // 瓦檐
-          ctx.fillStyle = "#a34730"; ctx.fillRect(10, gy - 43, 42, 7);
-          ctx.fillStyle = "#ffe08a"; ctx.fillRect(18, gy - 19, 10, 10); // 暖灯窗
-          ctx.fillStyle = "#6e472c"; ctx.fillRect(34, gy - 16, 10, 16); // 木门
-          for (let fx = 54; fx <= 70; fx += 8) {
-            ctx.fillStyle = "#7a533c"; ctx.fillRect(fx, gy - 12, 3, 12);
-          }
-          ctx.fillStyle = "#94684c"; ctx.fillRect(54, gy - 9, 19, 2);
-          // 缓缓飘升的像素炊烟
+          ctx.fillStyle = "#f2e5d0"; ctx.fillRect(10, gy - 28, 42, 28);
+          ctx.fillStyle = "#8a6148"; ctx.fillRect(42, gy - 42, 8, 16);
+          ctx.fillStyle = "#c95b42"; ctx.fillRect(4, gy - 36, 54, 9);
+          ctx.fillStyle = "#a8442e"; ctx.fillRect(10, gy - 43, 42, 7);
+          ctx.fillStyle = "#ffd966"; ctx.fillRect(18, gy - 19, 10, 10);
+          ctx.fillStyle = "#7a4e32"; ctx.fillRect(34, gy - 16, 10, 16);
+          for (let fx = 54; fx <= 70; fx += 8) { ctx.fillStyle = "#9c7056"; ctx.fillRect(fx, gy - 12, 3, 12); }
+          ctx.fillStyle = "#b88a68"; ctx.fillRect(54, gy - 9, 19, 2);
           for (const sm of smokes) {
-            ctx.fillStyle = `rgba(255,244,230,${Math.max(0, (sm.life / 2.2) * 0.65)})`;
+            ctx.fillStyle = `rgba(255,255,255,${Math.max(0, (sm.life / 2.2) * 0.72)})`;
             const sz = 4 + Math.round((1 - sm.life / 2.2) * 5);
             ctx.fillRect(Math.round(sm.x), Math.round(gy - 46 - sm.y), sz, sz);
           }
 
-          // 右侧分层像素松树 + 阔叶树 + 小灌木花朵
-          ctx.fillStyle = "#5c3b28"; ctx.fillRect(W - 30, gy - 16, 6, 16);
-          ctx.fillStyle = "#3f6948"; ctx.fillRect(W - 44, gy - 32, 34, 18);
-          ctx.fillStyle = "#53855d"; ctx.fillRect(W - 40, gy - 44, 26, 14);
-          ctx.fillStyle = "#699c72"; ctx.fillRect(W - 34, gy - 54, 14, 11);
-
-          ctx.fillStyle = "#4d3121"; ctx.fillRect(W - 60, gy - 12, 4, 12);
-          ctx.fillStyle = "#4b754f"; ctx.fillRect(W - 69, gy - 26, 22, 16);
+          ctx.fillStyle = "#6e472c"; ctx.fillRect(W - 30, gy - 16, 6, 16);
+          ctx.fillStyle = "#3f7d4e"; ctx.fillRect(W - 44, gy - 32, 34, 18);
+          ctx.fillStyle = "#539962"; ctx.fillRect(W - 40, gy - 44, 26, 14);
+          ctx.fillStyle = "#73b57f"; ctx.fillRect(W - 34, gy - 54, 14, 11);
+          ctx.fillStyle = "#5e3c25"; ctx.fillRect(W - 60, gy - 12, 4, 12);
+          ctx.fillStyle = "#59945d"; ctx.fillRect(W - 69, gy - 26, 22, 16);
           ctx.fillStyle = "#f2c14e"; ctx.fillRect(W - 64, gy - 4, 3, 3);
-          ctx.fillStyle = "#e88b76"; ctx.fillRect(W - 52, gy - 5, 3, 3);
+          ctx.fillStyle = "#e87664"; ctx.fillRect(W - 52, gy - 5, 3, 3);
         }
 
-        // 10F / 20F / 30F 高度标尺
         for (let lv = 10; lv <= Math.max(30, score + 10); lv += 10) {
           const my = groundY - lv * BH + camY;
           if (my > 0 && my < H) {
-            ctx.fillStyle = "rgba(255,232,196,0.22)"; ctx.fillRect(0, my, W, 1);
-            ctx.fillStyle = "rgba(255,240,214,0.72)";
+            ctx.fillStyle = skyT > 0.55 ? "rgba(255,232,196,0.22)" : "rgba(62,88,108,0.2)"; ctx.fillRect(0, my, W, 1);
+            ctx.fillStyle = skyT > 0.55 ? "rgba(255,240,214,0.72)" : "rgba(48,68,86,0.7)";
             ctx.font = "700 10px sans-serif"; ctx.textAlign = "left";
             ctx.fillText(`${lv}F`, 8, my - 3);
           }
@@ -702,9 +667,8 @@ window.OptivibeGames = (function () {
 
         for (const b of blocks) drawBrick(b.x, groundY - b.y + camY - BH, b.w, BH, b.color, b.bonus);
         if (ring > 0) {
-          const top = blocks[blocks.length - 1];
-          const py = groundY - top.y + camY - BH;
-          ctx.strokeStyle = `rgba(255,220,100,${ring})`; ctx.lineWidth = 3;
+          const top = blocks[blocks.length - 1], py = groundY - top.y + camY - BH;
+          ctx.strokeStyle = `rgba(255,214,88,${ring})`; ctx.lineWidth = 3;
           ctx.strokeRect(top.x - (1 - ring) * 14, py - (1 - ring) * 6, top.w + (1 - ring) * 28, BH + (1 - ring) * 12);
         }
         if (cur && !over) drawBrick(cur.x, groundY - (blocks[blocks.length - 1].y + BH) + camY - BH, cur.w, BH, cur.color, cur.bonus);
@@ -717,7 +681,7 @@ window.OptivibeGames = (function () {
         for (const fl of floats) {
           const fy = groundY - fl.y + camY - BH;
           ctx.globalAlpha = Math.max(0, fl.life / 0.78);
-          ctx.fillStyle = fl.gold ? "#ffe066" : "#fff4e0";
+          ctx.fillStyle = fl.gold ? "#e6a817" : "#2d2622";
           ctx.font = "900 14px sans-serif"; ctx.textAlign = "center";
           ctx.fillText(fl.txt, fl.x, fy);
         }
@@ -725,7 +689,7 @@ window.OptivibeGames = (function () {
         ctx.restore();
 
         if (!over && score === 0) {
-          ctx.fillStyle = "rgba(42,28,24,0.52)"; ctx.fillRect(W / 2 - 118, 22, 236, 26);
+          ctx.fillStyle = "rgba(42,32,26,0.6)"; ctx.fillRect(W / 2 - 118, 22, 236, 26);
           ctx.fillStyle = "#fff4e0"; ctx.font = "800 12px sans-serif"; ctx.textAlign = "center";
           ctx.fillText("轻点落砖 · 严丝合缝触发 Perfect", W / 2, 39);
         }
@@ -734,49 +698,122 @@ window.OptivibeGames = (function () {
       rafId = requestAnimationFrame(tick);
     }
 
-    /* ================= 2. 探险 (run) — 固定晚霞牧野 + 三层视差 + 动态阵雨 ================= */
+    /* ================= 2. 村外跑酷 (run) — 琥珀珊瑚晚霞 + 阵雨 + 滑铲 + 物理防死局 ================= */
     function startRun() {
       const groundY = H - 78;
       const px = 64;
       let py = groundY, vy = 0, jumpsLeft = 2;
-      let dist = 0, speed = 315;
-      let obs = [], dust = [], rainDrops = [], splashes = [];
+      let holding = false, jumpBuffer = 0, coyoteTimer = 0;
+      let slideTimer = 0;
+      let dist = 0, bonusPts = 0, speed = 305;
+      let obs = [], coins = [], dust = [], rainDrops = [], splashes = [];
       let rainAmt = 0, rainTimer = 8, raining = false;
-      let spawnIdx = 0, nextDist = 90;
+      let lastKind = "none", seenHigh = false, seenOver = false;
+      let nextDist = 110;
       let over = false, lastMile = 0, lastTs = performance.now();
+      let touchStartY = null;
 
       for (let i = 0; i < 42; i++) {
         rainDrops.push({ x: Math.random() * W, y: Math.random() * groundY, len: 10 + Math.random() * 10, sp: 420 + Math.random() * 140 });
       }
 
-      const jump = () => {
+      const doJump = () => {
         if (over || jumpsLeft <= 0) return;
         const dbl = jumpsLeft === 1;
-        vy = dbl ? -468 : -505;
-        jumpsLeft -= 1; vibe(6);
-        sfx(getSettings, dbl ? 410 : 300, dbl ? 560 : 420, 0.14, 0.2, "sine");
+        slideTimer = 0;
+        vy = dbl ? -468 : -508;
+        jumpsLeft -= 1; coyoteTimer = 0; jumpBuffer = 0; vibe(6);
+        sfx(getSettings, dbl ? 440 : 320, dbl ? 620 : 450, 0.13, 0.2, "sine");
         for (let i = 0; i < 5; i++) dust.push({ x: px + 8, y: py, vx: -55 - Math.random() * 60, vy: -20 - Math.random() * 45, life: 0.3 });
       };
-
-      const onDown = (e) => { e.preventDefault(); jump(); };
-      canvas.addEventListener("pointerdown", onDown);
-      activeCleanup = () => canvas.removeEventListener("pointerdown", onDown);
-      onBest(getBest("run")); onScore(0); onState("playing", 0);
-
-      const spawnObstacle = () => {
-        let kind = "low";
-        if (spawnIdx === 2) kind = "high";
-        else if (spawnIdx >= 3) kind = Math.random() < Math.min(0.48, 0.28 + dist * 0.001) ? "high" : "low";
-        if (kind === "high") obs.push({ x: W + 24, y: groundY - 78, w: 24, h: 78, kind: "high", showHint: spawnIdx === 2 });
-        else obs.push({ x: W + 24, y: groundY - 30, w: 24, h: 30, kind: "low" });
-        spawnIdx += 1;
-        nextDist = Math.max(198, 290 - dist * 0.18) + Math.random() * 88;
+      const doSlide = () => {
+        if (over) return;
+        if (py < groundY - 4) {
+          // 空中下滑：快速下坠砸地
+          vy = Math.max(vy, 680);
+          sfx(getSettings, 360, 140, 0.12, 0.18, "triangle");
+        } else {
+          slideTimer = 0.54;
+          vibe(5);
+          sfx(getSettings, 240, 180, 0.16, 0.16, "triangle");
+        }
       };
 
-      const drawHero = (x, y, ts) => {
-        const bob = py < groundY ? 0 : Math.sin(ts * 0.026) * 2.2;
+      const onDown = (e) => {
+        e.preventDefault();
+        holding = true;
+        touchStartY = e.clientY;
+        if (py >= groundY - 1 || coyoteTimer > 0 || jumpsLeft > 0) doJump();
+        else jumpBuffer = 0.12;
+      };
+      const onMove = (e) => {
+        if (touchStartY === null) return;
+        if (e.clientY - touchStartY > 26) {
+          touchStartY = null;
+          holding = false;
+          doSlide();
+        }
+      };
+      const onUp = () => { holding = false; touchStartY = null; };
+      canvas.addEventListener("pointerdown", onDown);
+      canvas.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      activeCleanup = () => {
+        canvas.removeEventListener("pointerdown", onDown);
+        canvas.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+      onBest(getBest("run")); onScore(0); onState("playing", 0);
+
+      const spawnWave = () => {
+        // 严格防死局：high 绝不连续出现，且间距由当前速度和滞空时间计算
+        let kind = "low";
+        if (dist < 32) {
+          kind = "low";
+        } else if (dist < 82) {
+          kind = lastKind === "high" ? "low" : (Math.random() < 0.42 ? "high" : "low");
+        } else {
+          const r = Math.random();
+          if (lastKind === "high") kind = r < 0.5 ? "low" : "overhead";
+          else if (r < 0.34) kind = "high";
+          else if (r < 0.66) kind = "overhead";
+          else kind = "low";
+        }
+
+        if (kind === "high") {
+          obs.push({ x: W + 24, y: groundY - 74, w: 24, h: 74, kind: "high", showHint: !seenHigh });
+          seenHigh = true;
+          // 弧线金豆引导二段跳
+          coins.push({ x: W + 36, y: groundY - 122, taken: false });
+        } else if (kind === "overhead") {
+          // 低悬旗幡木梁：底下留出 30px 清晰滑铲通道
+          obs.push({ x: W + 24, y: groundY - 76, w: 48, h: 46, kind: "overhead", showHint: !seenOver });
+          seenOver = true;
+          coins.push({ x: W + 48, y: groundY - 16, taken: false });
+        } else {
+          obs.push({ x: W + 24, y: groundY - 30, w: 24, h: 30, kind: "low" });
+          coins.push({ x: W + 36, y: groundY - 74, taken: false });
+        }
+        lastKind = kind;
+        // 物理安全间距 = 当前跑速 × 基础恢复滞空时间 × 系数
+        const recoveryTime = kind === "high" ? 0.98 : kind === "overhead" ? 0.86 : 0.72;
+        nextDist = Math.max(210, speed * recoveryTime) + Math.random() * 75;
+      };
+
+      const drawHero = (x, y, ts, sliding) => {
         const av = getAvatarId ? getAvatarId() : 0;
         const cloak = av === 1 ? "#a85c3b" : av === 2 ? "#4f7a68" : "#467058";
+        if (sliding) {
+          const yy = Math.round(y - 18);
+          ctx.fillStyle = cloak; ctx.fillRect(x - 2, yy + 4, 24, 10);
+          ctx.fillStyle = "#f7d9be"; ctx.fillRect(x + 12, yy, 10, 8);
+          ctx.fillStyle = "#c27652"; ctx.fillRect(x + 11, yy - 2, 12, 3);
+          ctx.fillStyle = "#3b281c"; ctx.fillRect(x - 6, yy + 10, 12, 6);
+          return;
+        }
+        const bob = py < groundY ? 0 : Math.sin(ts * 0.028) * 2.2;
         const yy = Math.round(y - 34 + bob);
         ctx.fillStyle = "#4f3425"; ctx.fillRect(x, yy, 18, 8);
         ctx.fillStyle = "#c27652"; ctx.fillRect(x - 2, yy + 6, 20, 3);
@@ -786,7 +823,7 @@ window.OptivibeGames = (function () {
         if (av === 1) { ctx.fillStyle = "#ffd966"; ctx.fillRect(x + 18, yy + 12, 8, 10); }
         else if (av === 2) { ctx.fillStyle = "#875736"; ctx.fillRect(x + 16, yy + 4, 3, 18); ctx.fillStyle = "#d45d4a"; ctx.fillRect(x + 18, yy + 18, 5, 5); }
         else { ctx.fillStyle = "#e8eff5"; ctx.fillRect(x + 18, yy + 2, 4, 18); ctx.fillStyle = "#c27652"; ctx.fillRect(x + 15, yy + 19, 10, 3); }
-        const st = py < groundY ? 3 : Math.sin(ts * 0.036) > 0 ? 4 : -4;
+        const st = py < groundY ? 3 : Math.sin(ts * 0.038) > 0 ? 4 : -4;
         ctx.fillStyle = "#3b281c";
         ctx.fillRect(x + 2 + st, yy + 30, 5, 4); ctx.fillRect(x + 10 - st, yy + 30, 5, 4);
       };
@@ -799,94 +836,110 @@ window.OptivibeGames = (function () {
         if (!over) {
           const stepPx = speed * dt;
           dist += stepPx * 0.07;
-          const sc = Math.floor(dist);
-          speed = 315 + Math.min(220, dist * 0.52);
-          if (sc > 0 && sc % 100 === 0 && sc !== lastMile) {
-            lastMile = sc; sfx(getSettings, 440, 659, 0.24, 0.18, "triangle");
+          const sc = Math.floor(dist) + bonusPts;
+          speed = 305 + Math.min(200, dist * 0.45);
+          if (sc > 0 && Math.floor(dist) % 100 === 0 && Math.floor(dist) !== lastMile) {
+            lastMile = Math.floor(dist); sfx(getSettings, 440, 659, 0.24, 0.18, "triangle");
           }
           setScore(sc);
 
-          nextDist -= stepPx;
-          if (nextDist <= 0) spawnObstacle();
+          if (slideTimer > 0) slideTimer = Math.max(0, slideTimer - dt);
+          if (jumpBuffer > 0) jumpBuffer = Math.max(0, jumpBuffer - dt);
+          if (coyoteTimer > 0) coyoteTimer = Math.max(0, coyoteTimer - dt);
 
-          vy += 1500 * dt; py += vy * dt;
+          nextDist -= stepPx;
+          if (nextDist <= 0) spawnWave();
+
+          const grav = holding && vy > -80 && vy < 120 ? 1160 : 1500;
+          vy += grav * dt; py += vy * dt;
           if (py >= groundY) {
             if (jumpsLeft < 2) {
               for (let i = 0; i < 4; i++) dust.push({ x: px + 8, y: groundY, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 40, life: 0.24 });
             }
-            py = groundY; vy = 0; jumpsLeft = 2;
+            py = groundY; vy = 0; jumpsLeft = 2; coyoteTimer = 0.08;
+            if (jumpBuffer > 0) doJump();
           }
 
           obs.forEach((o) => { o.x -= stepPx; });
-          obs = obs.filter((o) => o.x + o.w > -30);
+          obs = obs.filter((o) => o.x + o.w > -40);
+          coins.forEach((c) => { c.x -= stepPx; });
+          coins = coins.filter((c) => c.x > -24 && !c.taken);
 
-          const hx = px + 4, hy = py - 30, hw = 12, hh = 28;
+          const isSliding = slideTimer > 0 && py >= groundY - 2;
+          const hx = px + 4, hh = isSliding ? 14 : 28, hy = py - hh - 2, hw = isSliding ? 16 : 12;
+
+          for (const c of coins) {
+            if (Math.abs(c.x - (hx + hw / 2)) < 18 && Math.abs(c.y - (hy + hh / 2)) < 18) {
+              c.taken = true; bonusPts += 3; setScore(Math.floor(dist) + bonusPts);
+              sfx(getSettings, 659, 988, 0.14, 0.18, "sine");
+              for (let i = 0; i < 5; i++) dust.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 90, vy: -40 + Math.random() * 60, life: 0.26, gold: true });
+            }
+          }
           for (const o of obs) {
             if (hx < o.x + o.w - 3 && hx + hw > o.x + 3 && hy < o.y + o.h - 2 && hy + hh > o.y + 3) {
               over = true; vibe(24); sfx(getSettings, 220, 110, 0.36, 0.24, "sine");
-              onState("over", sc); break;
+              onState("over", Math.floor(dist) + bonusPts); break;
             }
           }
         }
 
-        // 晴朗晚霞 ↔ 轻柔阵雨 平滑交替
         rainTimer -= dt;
         if (rainTimer <= 0) {
           raining = !raining;
-          rainTimer = raining ? 11 + Math.random() * 5 : 9 + Math.random() * 6;
+          rainTimer = raining ? 11 + Math.random() * 5 : 10 + Math.random() * 6;
         }
         rainAmt += ((raining ? 1 : 0) - rainAmt) * Math.min(1, dt * 0.9);
-
         dust.forEach((d) => { d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt; });
         dust = dust.filter((d) => d.life > 0);
         splashes.forEach((sp) => { sp.life -= dt; });
         splashes = splashes.filter((sp) => sp.life > 0);
 
-        // 固定唯美晚霞牧野天空
-        fillSunsetSky(
+        // 专属：琥珀珊瑚晚霞牧野
+        fillSkyGrad(
           ctx, W, groundY,
-          lerpColor([72, 54, 96], [54, 48, 78], rainAmt),
-          lerpColor([198, 108, 104], [126, 86, 102], rainAmt),
-          lerpColor([247, 188, 126], [176, 128, 112], rainAmt),
+          lerpColor([72, 50, 92], [54, 46, 76], rainAmt),
+          lerpColor([206, 108, 98], [130, 84, 98], rainAmt),
+          lerpColor([248, 190, 122], [180, 128, 110], rainAmt),
         );
-
-        // 温润大落日
-        ctx.fillStyle = `rgba(255,214,132,${lerp(0.26, 0.12, rainAmt)})`;
+        ctx.fillStyle = `rgba(255,214,132,${lerp(0.28, 0.12, rainAmt)})`;
         ctx.fillRect(W * 0.62 - 12, groundY - 146, 76, 76);
-        ctx.fillStyle = `rgba(255,232,162,${lerp(0.92, 0.45, rainAmt)})`;
+        ctx.fillStyle = `rgba(255,232,162,${lerp(0.95, 0.45, rainAmt)})`;
         ctx.fillRect(W * 0.62, groundY - 134, 52, 52);
 
-        // 3 层视差远景
         const farOff = (dist * 3) % 180;
-        ctx.fillStyle = lerpColor([118, 74, 88], [76, 62, 76], rainAmt);
+        ctx.fillStyle = lerpColor([118, 72, 86], [76, 62, 76], rainAmt);
         for (let x = -farOff - 40; x < W + 180; x += 180) {
           ctx.fillRect(Math.round(x), groundY - 62, 120, 62);
           ctx.fillRect(Math.round(x + 26), groundY - 82, 68, 20);
         }
-
         const midOff = (dist * 7) % 160;
-        ctx.fillStyle = lerpColor([82, 56, 60], [58, 48, 56], rainAmt);
+        ctx.fillStyle = lerpColor([82, 54, 58], [58, 48, 56], rainAmt);
         for (let x = -midOff - 20; x < W + 160; x += 160) {
           ctx.fillRect(Math.round(x), groundY - 34, 160, 34);
-          // 远方小屋剪影 + 小树
           ctx.fillRect(Math.round(x + 32), groundY - 52, 20, 18);
           ctx.fillStyle = "#c26b4a"; ctx.fillRect(Math.round(x + 28), groundY - 58, 28, 6);
           ctx.fillStyle = "#ffe08a"; ctx.fillRect(Math.round(x + 39), groundY - 46, 4, 4);
           ctx.fillStyle = lerpColor([62, 82, 60], [46, 60, 52], rainAmt);
           ctx.fillRect(Math.round(x + 110), groundY - 52, 16, 18);
-          ctx.fillStyle = lerpColor([82, 56, 60], [58, 48, 56], rainAmt);
+          ctx.fillStyle = lerpColor([82, 54, 58], [58, 48, 56], rainAmt);
         }
-
-        // 近景湿润/晚霞地面
-        ctx.fillStyle = lerpColor([92, 66, 52], [60, 48, 44], rainAmt);
+        ctx.fillStyle = lerpColor([92, 64, 50], [60, 48, 44], rainAmt);
         ctx.fillRect(0, groundY, W, H - groundY);
-        ctx.fillStyle = lerpColor([118, 140, 86], [76, 98, 72], rainAmt);
+        ctx.fillStyle = lerpColor([124, 138, 82], [78, 98, 70], rainAmt);
         ctx.fillRect(0, groundY, W, 6);
         const nearOff = Math.round((dist * 14) % 28);
         ctx.fillStyle = "rgba(255,220,170,0.16)";
         for (let x = -nearOff; x < W + 28; x += 28) ctx.fillRect(x, groundY + 14, 12, 3);
 
-        // 障碍物（高对比度，雨中依然清晰好辨）
+        // 金豆
+        for (const c of coins) {
+          const cy = c.y + Math.sin(now * 0.008 + c.x * 0.05) * 3;
+          ctx.fillStyle = "#ffe066"; ctx.fillRect(Math.round(c.x - 5), Math.round(cy - 5), 10, 10);
+          ctx.fillStyle = "#fff8d6"; ctx.fillRect(Math.round(c.x - 3), Math.round(cy - 3), 4, 4);
+          ctx.strokeStyle = "#8a5a18"; ctx.lineWidth = 1.5; ctx.strokeRect(Math.round(c.x - 5), Math.round(cy - 5), 10, 10);
+        }
+
+        // 障碍物
         for (const o of obs) {
           if (o.kind === "high") {
             ctx.fillStyle = "#8c4a2e"; ctx.fillRect(Math.round(o.x), Math.round(o.y), o.w, o.h);
@@ -898,6 +951,18 @@ window.OptivibeGames = (function () {
               ctx.fillStyle = "#ffe08a"; ctx.font = "900 11px sans-serif"; ctx.textAlign = "center";
               ctx.fillText("连点二段跳", o.x + o.w / 2, o.y - 13);
             }
+          } else if (o.kind === "overhead") {
+            // 低悬木梁与旗幡
+            ctx.fillStyle = "#6e472c"; ctx.fillRect(Math.round(o.x), 0, 5, o.y + 10);
+            ctx.fillRect(Math.round(o.x + o.w - 5), 0, 5, o.y + 10);
+            ctx.fillStyle = "#c95b42"; ctx.fillRect(Math.round(o.x), Math.round(o.y), o.w, o.h);
+            ctx.fillStyle = "#f2c14e"; ctx.fillRect(Math.round(o.x), Math.round(o.y + o.h - 8), o.w, 6);
+            ctx.strokeStyle = "#2d2622"; ctx.lineWidth = 2; ctx.strokeRect(Math.round(o.x), Math.round(o.y), o.w, o.h);
+            if (o.showHint) {
+              ctx.fillStyle = "rgba(42,28,24,0.72)"; ctx.fillRect(o.x - 10, o.y - 24, 68, 18);
+              ctx.fillStyle = "#ffe08a"; ctx.font = "900 11px sans-serif"; ctx.textAlign = "center";
+              ctx.fillText("下滑钻过去", o.x + o.w / 2, o.y - 11);
+            }
           } else {
             ctx.fillStyle = "#8c7565"; ctx.fillRect(Math.round(o.x), Math.round(o.y), o.w, o.h);
             ctx.fillStyle = "rgba(255,244,224,0.34)"; ctx.fillRect(Math.round(o.x), Math.round(o.y), o.w, 4);
@@ -905,7 +970,6 @@ window.OptivibeGames = (function () {
           }
         }
 
-        // 轻柔斜雨与落地水花
         if (rainAmt > 0.05) {
           ctx.strokeStyle = `rgba(248,236,218,${rainAmt * 0.42})`;
           ctx.lineWidth = 1.2;
@@ -925,41 +989,36 @@ window.OptivibeGames = (function () {
 
         for (const d of dust) {
           ctx.globalAlpha = Math.max(0, d.life / 0.3);
-          ctx.fillStyle = "#e8c4a0"; ctx.fillRect(d.x, d.y, 4, 4);
+          ctx.fillStyle = d.gold ? "#ffe066" : "#e8c4a0"; ctx.fillRect(d.x, d.y, 4, 4);
         }
         ctx.globalAlpha = 1;
-        drawHero(px, py, now);
-        if (!over && dist < 14) {
-          ctx.fillStyle = "rgba(42,28,24,0.52)"; ctx.fillRect(W / 2 - 102, 20, 204, 24);
+        drawHero(px, py, now, slideTimer > 0 && py >= groundY - 2);
+        if (!over && dist < 16) {
+          ctx.fillStyle = "rgba(42,28,24,0.58)"; ctx.fillRect(W / 2 - 116, 20, 232, 24);
           ctx.fillStyle = "#fff4e0"; ctx.font = "800 11px sans-serif"; ctx.textAlign = "center";
-          ctx.fillText("矮石单跳 · 红桩连点二段跳", W / 2, 36);
+          ctx.fillText("轻点跳跃 / 二段跳 · 下滑滑铲 / 快落", W / 2, 36);
         }
         rafId = requestAnimationFrame(tick);
       };
       rafId = requestAnimationFrame(tick);
     }
 
-    /* ================= 3. 村口垂钓 (fish) — 天气 + 贝壳币 + 神秘溜鱼 + 鱼竿解锁 ================= */
+    /* ================= 3. 村口垂钓 (fish) — 青岚薄雾烟雨碧湖（与前两款彻底区分） ================= */
     function startFish() {
-      let state = "idle"; // idle | waiting | bite | reeling | caught | escaped
-      let waitTimer = 0, biteTimer = 0;
-      let fish = null;
+      let state = "idle";
+      let waitTimer = 0, biteTimer = 0, fish = null;
       let fishPos = 0.5, fishVel = 0, fishTarget = 0.5, targetTimer = 0;
       let barPos = 0.3, barVel = 0, holding = false;
-      let progress = 0.28;
-      let msg = "轻点水面抛竿";
-      let catchInfo = null;
-      let ripple = 0;
-      let shadowX = -40, shadowActive = false;
+      let progress = 0.28, msg = "轻点水面抛竿", catchInfo = null;
+      let ripple = 0, shadowX = -40, shadowActive = false;
       let splashes = [], rainRipples = [], rainDrops = [];
-      let raining = false, weatherTimer = 28, rainAmt = 0;
+      let raining = false, weatherTimer = 26, rainAmt = 0;
       let lastTs = performance.now();
 
       for (let i = 0; i < 34; i++) {
-        rainDrops.push({ x: Math.random() * W, y: Math.random() * H, len: 9 + Math.random() * 9, sp: 380 + Math.random() * 110 });
+        rainDrops.push({ x: Math.random() * W, y: Math.random() * H, len: 9 + Math.random() * 9, sp: 360 + Math.random() * 110 });
       }
 
-      // 鱼竿严格解锁可钓鱼池 + 雨天小幅提高稀有/暮光鳗权重
       const pickFish = (rod) => {
         const pool = FISH_SPECIES.filter((sp) => sp.tier <= rod.maxFishTier);
         const weighted = pool.map((sp) => {
@@ -975,7 +1034,6 @@ window.OptivibeGames = (function () {
         for (const it of weighted) { r -= it.w; if (r <= 0) return it.sp; }
         return pool[0];
       };
-
       const spawnSplash = (x, y, n = 8, gold = false) => {
         for (let i = 0; i < n; i++) {
           splashes.push({ x, y, vx: (Math.random() - 0.5) * 90, vy: -40 - Math.random() * 80, life: 0.45 + Math.random() * 0.25, gold });
@@ -983,34 +1041,29 @@ window.OptivibeGames = (function () {
       };
 
       const cast = () => {
-        const dex = loadFishDex();
-        const rod = getRodInfo(dex);
-        state = "waiting";
-        fish = pickFish(rod);
+        const dex = loadFishDex(), rod = getRodInfo(dex);
+        state = "waiting"; fish = pickFish(rod);
         waitTimer = (1.6 + Math.random() * 2.2) * rod.waitMul;
         shadowActive = true; shadowX = W + 24;
-        msg = raining ? "细雨落湖，静候咬钩…" : "浮漂轻轻晃动，静候咬钩…";
+        msg = raining ? "烟雨落湖，静候咬钩…" : "青雾缭绕，静候咬钩…";
         ripple = 1;
         spawnSplash(W * 0.48, H * 0.54, 5, false);
-        sfx(getSettings, 350, 185, 0.2, 0.18, "sine");
+        sfx(getSettings, 360, 175, 0.22, 0.18, "sine");
       };
 
       const onDown = (e) => {
         e.preventDefault(); holding = true;
-        if (state === "idle" || state === "caught" || state === "escaped") {
-          cast();
-        } else if (state === "waiting") {
-          state = "idle"; shadowActive = false;
-          msg = "收早啦，再点水面抛竿";
+        if (state === "idle" || state === "caught" || state === "escaped") cast();
+        else if (state === "waiting") {
+          state = "idle"; shadowActive = false; msg = "收早啦，再点水面抛竿";
           sfx(getSettings, 240, 180, 0.14, 0.14, "triangle");
         } else if (state === "bite") {
           state = "reeling";
           fishPos = 0.48; fishVel = 0; fishTarget = 0.2 + Math.random() * 0.6; targetTimer = 0.45;
           barPos = 0.36; barVel = 0; progress = 0.26;
-          msg = "按住上升 · 框住神秘鱼影！";
-          vibe(14);
+          msg = "按住上升 · 框住神秘鱼影！"; vibe(14);
           spawnSplash(W * 0.48, H * 0.54, 9, fish.tier >= 3);
-          sfx(getSettings, 390, 560, 0.18, 0.22, "triangle");
+          sfx(getSettings, 440, 660, 0.16, 0.22, "triangle");
         }
       };
       const onUp = () => { holding = false; };
@@ -1032,8 +1085,7 @@ window.OptivibeGames = (function () {
         const av = getAvatarId ? getAvatarId() : 2;
         const breathe = Math.sin(now * 0.0028) * 1.2;
         const lean = state === "reeling" ? -4 : state === "bite" ? 2.5 : 0;
-        const baseY = Math.round(py + breathe);
-        const s = 3;
+        const baseY = Math.round(py + breathe), s = 3;
 
         ctx.save();
         ctx.translate(px + lean, baseY);
@@ -1051,7 +1103,6 @@ window.OptivibeGames = (function () {
         ctx.fillStyle = "#f7d9be"; ctx.fillRect(3 * s, 1 * s, 7 * s, 5 * s);
         ctx.fillStyle = "#2d221c"; ctx.fillRect(8 * s, 3 * s, s, s);
         ctx.fillStyle = "#e89b87"; ctx.fillRect(7 * s, 4 * s, s, s);
-
         if (av === 1) {
           ctx.fillStyle = "#593b2a"; ctx.fillRect(2 * s, -1 * s, 8 * s, 2 * s);
           ctx.fillStyle = "#c27652"; ctx.fillRect(1 * s, 0.5 * s, 11 * s, 1.2 * s);
@@ -1064,27 +1115,23 @@ window.OptivibeGames = (function () {
           ctx.fillStyle = "#cfa04f"; ctx.fillRect(0 * s, 0 * s, 12 * s, 1.5 * s);
           ctx.fillStyle = "#c27652"; ctx.fillRect(2 * s, 0 * s, 8 * s, 0.8 * s);
         }
-        const handX = 10 * s;
-        const handY = state === "caught" ? 4 * s : 7 * s;
+        const handX = 10 * s, handY = state === "caught" ? 4 * s : 7 * s;
         ctx.fillStyle = "#f7d9be"; ctx.fillRect(8 * s, handY, 3 * s, 2 * s);
         ctx.restore();
 
-        const startX = px + lean + handX + 4;
-        const startY = baseY + handY + 2;
+        const startX = px + lean + handX + 4, startY = baseY + handY + 2;
         const bend = state === "reeling" ? 28 + Math.sin(now * 0.025) * 4 : state === "bite" ? 16 : state === "idle" ? 4 : 6;
         const tipX = state === "caught" ? startX + 36 : W * 0.44;
         const tipY = state === "caught" ? startY - 56 : H * 0.27 + bend;
-        const ctrlX = (startX + tipX) * 0.52;
-        const ctrlY = Math.min(startY, tipY) - 24 + bend * 0.35;
+        const ctrlX = (startX + tipX) * 0.52, ctrlY = Math.min(startY, tipY) - 24 + bend * 0.35;
 
         ctx.strokeStyle = rod.color; ctx.lineWidth = 4; ctx.lineCap = "square";
         ctx.beginPath(); ctx.moveTo(startX, startY); ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY); ctx.stroke();
         ctx.fillStyle = rod.trim;
         ctx.fillRect(Math.round(ctrlX - 2), Math.round(ctrlY + 12), 4, 4);
         ctx.fillRect(Math.round(tipX - 2), Math.round(tipY - 2), 4, 4);
-
         if (state !== "idle" && state !== "caught") {
-          ctx.strokeStyle = "rgba(248,244,234,0.68)"; ctx.lineWidth = 1.4;
+          ctx.strokeStyle = "rgba(248,248,244,0.7)"; ctx.lineWidth = 1.4;
           ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(bobX, bobY); ctx.stroke();
         }
       };
@@ -1095,26 +1142,22 @@ window.OptivibeGames = (function () {
         lastTs = now;
         ripple = Math.max(0, ripple - dt * 1.15);
 
-        // 实时晚霞 ↔ 细雨轮换
         weatherTimer -= dt;
         if (weatherTimer <= 0) {
           raining = !raining;
           weatherTimer = raining ? 24 + Math.random() * 14 : 26 + Math.random() * 14;
         }
         rainAmt += ((raining ? 1 : 0) - rainAmt) * Math.min(1, dt * 0.7);
-
-        const dex = loadFishDex();
-        const rod = getRodInfo(dex);
+        const dex = loadFishDex(), rod = getRodInfo(dex);
 
         if (state === "waiting") {
           waitTimer -= dt;
           if (shadowActive) shadowX += (W * 0.48 + 10 - shadowX) * Math.min(1, dt * 1.1);
           if (waitTimer <= 0) {
-            state = "bite"; biteTimer = 1.2; ripple = 1;
-            msg = "咬钩了！快点提竿！";
-            vibe([14, 30, 14]);
-            spawnSplash(W * 0.48, H * 0.54, 7, fish.tier >= 3);
+            state = "bite"; biteTimer = 1.2; ripple = 1; msg = "咬钩了！快点提竿！";
+            vibe([14, 30, 14]); spawnSplash(W * 0.48, H * 0.54, 7, fish.tier >= 3);
             sfx(getSettings, fish.tier >= 3 ? 659 : 523, fish.tier >= 3 ? 880 : 659, 0.18, 0.24, "triangle");
+            sfx(getSettings, fish.tier >= 3 ? 988 : 784, fish.tier >= 3 ? 1175 : 880, 0.2, 0.12, "sine", 0.08);
           }
         } else if (state === "bite") {
           biteTimer -= dt;
@@ -1153,12 +1196,11 @@ window.OptivibeGames = (function () {
             catchInfo = { fish, cm, isNew: res.isNew };
             state = "caught"; shadowActive = false;
             msg = `收入鱼篓：${fish.name} · ${cm}cm（售 ${fish.price} 贝壳）`;
-            vibe([12, 24, 16]);
-            spawnSplash(W * 0.48, H * 0.54, 14, fish.tier >= 2);
+            vibe([12, 24, 16]); spawnSplash(W * 0.48, H * 0.54, 14, fish.tier >= 2);
             sfx(getSettings, 392, 523, 0.18, 0.2, "sine");
-            sfx(getSettings, 523, 659, 0.28, 0.2, "triangle", 0.12);
-            onScore(res.dex.coins);
-            onBest(Object.keys(res.dex.caught).length);
+            sfx(getSettings, 523, 659, 0.24, 0.2, "triangle", 0.1);
+            sfx(getSettings, 659, 784, 0.3, 0.16, "sine", 0.2);
+            onScore(res.dex.coins); onBest(Object.keys(res.dex.caught).length);
             if (onFishCaught) onFishCaught(res.dex);
           } else if (progress <= 0) {
             state = "escaped"; shadowActive = false;
@@ -1174,49 +1216,47 @@ window.OptivibeGames = (function () {
 
         const waterY = Math.round(H * 0.45);
 
-        /* ---- 1. 实时晚霞 / 细雨湖畔天空 ---- */
-        fillSunsetSky(
+        /* ---- 专属：青岚薄雾 · 烟雨碧湖 ---- */
+        fillSkyGrad(
           ctx, W, waterY,
-          lerpColor([88, 66, 108], [60, 56, 84], rainAmt),
-          lerpColor([206, 122, 110], [122, 92, 106], rainAmt),
-          lerpColor([247, 198, 138], [170, 132, 118], rainAmt),
+          lerpColor([158, 190, 186], [116, 142, 146], rainAmt),
+          lerpColor([198, 218, 212], [156, 178, 178], rainAmt),
+          lerpColor([232, 238, 228], [190, 204, 198], rainAmt),
         );
-        const sunX = W - 78, sunY = 34;
-        ctx.fillStyle = `rgba(255,220,140,${lerp(0.28, 0.12, rainAmt)})`;
-        ctx.fillRect(sunX - 8, sunY - 8, 42, 42);
-        ctx.fillStyle = `rgba(255,232,166,${lerp(0.92, 0.45, rainAmt)})`;
-        ctx.fillRect(sunX, sunY, 26, 26);
 
-        // 两层柔和远山 + 远岸小屋 + 松树
-        ctx.fillStyle = lerpColor([118, 78, 88], [76, 66, 78], rainAmt);
-        ctx.fillRect(0, waterY - 46, W * 0.44, 46);
-        ctx.fillRect(W * 0.1, waterY - 62, W * 0.22, 16);
-        ctx.fillRect(W * 0.52, waterY - 38, W * 0.48, 38);
-        ctx.fillStyle = lerpColor([88, 62, 64], [58, 52, 58], rainAmt);
-        ctx.fillRect(0, waterY - 24, W, 24);
-        ctx.fillStyle = "#8a6752"; ctx.fillRect(W - 108, waterY - 38, 22, 14);
-        ctx.fillStyle = "#c26346"; ctx.fillRect(W - 112, waterY - 46, 30, 8);
-        ctx.fillStyle = "#ffe08a"; ctx.fillRect(W - 100, waterY - 33, 5, 5);
-        ctx.fillStyle = "#4d7057";
-        ctx.fillRect(W - 62, waterY - 42, 12, 18); ctx.fillRect(W - 58, waterY - 50, 4, 8);
-
-        /* ---- 2. 分层湖水 + 太阳碎光 + 鹅卵石 + 摇摆水草 + 雨滴涟漪 ---- */
-        ctx.fillStyle = lerpColor([96, 124, 134], [74, 98, 108], rainAmt); ctx.fillRect(0, waterY, W, 28);
-        ctx.fillStyle = lerpColor([72, 104, 114], [56, 80, 90], rainAmt); ctx.fillRect(0, waterY + 28, W, 72);
-        ctx.fillStyle = lerpColor([50, 78, 88], [40, 62, 70], rainAmt); ctx.fillRect(0, waterY + 100, W, H - waterY - 100);
-        ctx.fillStyle = "rgba(40,56,64,0.6)"; ctx.fillRect(0, waterY, W, 3);
-
-        ctx.fillStyle = `rgba(255,226,162,${lerp(0.26, 0.1, rainAmt)})`;
-        for (let i = 0; i < 6; i++) {
-          const sw = 24 - i * 2 + Math.sin(now * 0.002 + i * 1.4) * 5;
-          ctx.fillRect(Math.round(sunX + 13 - sw / 2), waterY + 10 + i * 12, Math.round(sw), 2);
+        // 墨青远山 + 竹林剪影
+        ctx.fillStyle = lerpColor([134, 162, 158], [102, 126, 126], rainAmt);
+        ctx.fillRect(0, waterY - 48, W * 0.46, 48);
+        ctx.fillRect(W * 0.12, waterY - 64, W * 0.24, 16);
+        ctx.fillRect(W * 0.54, waterY - 42, W * 0.46, 42);
+        ctx.fillStyle = lerpColor([96, 128, 120], [74, 100, 96], rainAmt);
+        ctx.fillRect(0, waterY - 22, W, 22);
+        // 远岸翠竹
+        ctx.fillStyle = lerpColor([70, 108, 88], [52, 84, 70], rainAmt);
+        for (let bx = W - 92; bx < W - 18; bx += 14) {
+          const bh = 36 + ((bx * 7) % 24);
+          ctx.fillRect(bx, waterY - bh, 3, bh);
+          ctx.fillRect(bx - 4, waterY - bh + 6, 11, 4);
+          ctx.fillRect(bx - 2, waterY - bh + 18, 8, 3);
         }
 
-        // 水底暖灰鹅卵石
-        ctx.fillStyle = "#2b454c"; ctx.fillRect(0, H - 56, W, 56);
-        ctx.fillStyle = "#59524c";
+        // 漂浮贴水薄雾带
+        ctx.fillStyle = `rgba(242,248,244,${lerp(0.32, 0.44, rainAmt)})`;
+        const mistOff = Math.sin(now * 0.0005) * 26;
+        ctx.fillRect(Math.round(20 + mistOff), waterY - 12, 120, 6);
+        ctx.fillRect(Math.round(W - 150 - mistOff), waterY - 8, 130, 5);
+
+        // 分层翡翠碧绿湖水
+        ctx.fillStyle = lerpColor([92, 146, 138], [72, 118, 116], rainAmt); ctx.fillRect(0, waterY, W, 30);
+        ctx.fillStyle = lerpColor([64, 118, 112], [50, 94, 94], rainAmt); ctx.fillRect(0, waterY + 30, W, 72);
+        ctx.fillStyle = lerpColor([42, 86, 84], [34, 68, 70], rainAmt); ctx.fillRect(0, waterY + 102, W, H - waterY - 102);
+        ctx.fillStyle = "rgba(32,64,62,0.55)"; ctx.fillRect(0, waterY, W, 3);
+
+        // 水底鹅卵石 & 摇摆碧色水草
+        ctx.fillStyle = "#244747"; ctx.fillRect(0, H - 56, W, 56);
+        ctx.fillStyle = "#525e59";
         ctx.fillRect(26, H - 52, 22, 8); ctx.fillRect(W - 88, H - 50, 26, 9);
-        ctx.fillStyle = "#6e665e";
+        ctx.fillStyle = "#68756e";
         ctx.fillRect(88, H - 48, 16, 6); ctx.fillRect(W * 0.56, H - 53, 18, 7);
 
         const drawWeed = (wx, wh, phase, col) => {
@@ -1226,30 +1266,25 @@ window.OptivibeGames = (function () {
             ctx.fillRect(Math.round(wx + sway), Math.round(H - 50 - i * (wh / 5)), 4, Math.ceil(wh / 5) + 1);
           }
         };
-        drawWeed(18, 42, 0.2, "#355d52");
-        drawWeed(34, 30, 1.4, "#437062");
-        drawWeed(W - 28, 46, 2.2, "#355d52");
-        drawWeed(W - 44, 32, 3.1, "#437062");
+        drawWeed(18, 42, 0.2, "#2f6b56"); drawWeed(34, 30, 1.4, "#3f826a");
+        drawWeed(W - 28, 46, 2.2, "#2f6b56"); drawWeed(W - 44, 32, 3.1, "#3f826a");
 
-        // 水下慢慢游近的朦胧鱼影
         if (shadowActive) {
           const sy = H * 0.57 + Math.sin(now * 0.004) * 3;
-          ctx.fillStyle = "rgba(22,36,44,0.4)";
+          ctx.fillStyle = "rgba(18,40,42,0.42)";
           ctx.fillRect(Math.round(shadowX - 14), Math.round(sy), 24, 7);
           ctx.fillRect(Math.round(shadowX + 10), Math.round(sy + 2), 6, 4);
         }
-
-        // 下雨时水面圆环涟漪
         for (const rr of rainRipples) {
-          ctx.strokeStyle = `rgba(245,239,229,${Math.max(0, rr.life * 0.5)})`;
+          ctx.strokeStyle = `rgba(240,248,244,${Math.max(0, rr.life * 0.52)})`;
           ctx.lineWidth = 1.2;
           ctx.strokeRect(Math.round(rr.x - rr.r), Math.round(rr.y - rr.r * 0.24), Math.round(rr.r * 2), Math.round(rr.r * 0.48));
         }
 
-        /* ---- 3. 稳固木栈道 + 竹篓 + 坐姿垂钓者 ---- */
+        // 木栈道 + 竹篓 + 坐姿垂钓者
         const pierY = waterY - 8, pierW = 98;
         ctx.fillStyle = "#543522"; ctx.fillRect(22, pierY + 12, 10, 26); ctx.fillRect(pierW - 22, pierY + 12, 10, 28);
-        ctx.fillStyle = "rgba(42,30,22,0.28)";
+        ctx.fillStyle = "rgba(24,44,44,0.3)";
         ctx.fillRect(22, waterY + 30, 10, 18); ctx.fillRect(pierW - 22, waterY + 30, 10, 20);
         ctx.fillStyle = "#875736"; ctx.fillRect(0, pierY, pierW, 13);
         ctx.fillStyle = "#a36d45"; ctx.fillRect(0, pierY, pierW, 4);
@@ -1265,7 +1300,7 @@ window.OptivibeGames = (function () {
 
         if (ripple > 0 || state === "bite") {
           const r = (1 - ripple) * 32 + 10;
-          ctx.strokeStyle = fish && fish.tier >= 3 ? `rgba(242,193,78,${Math.max(0.32, ripple)})` : `rgba(245,239,229,${Math.max(0.28, ripple)})`;
+          ctx.strokeStyle = fish && fish.tier >= 3 ? `rgba(242,193,78,${Math.max(0.32, ripple)})` : `rgba(240,248,244,${Math.max(0.3, ripple)})`;
           ctx.lineWidth = 2;
           ctx.strokeRect(Math.round(bx - r), Math.round(by - r * 0.25), Math.round(r * 2), Math.round(r * 0.5));
         }
@@ -1277,65 +1312,53 @@ window.OptivibeGames = (function () {
           ctx.fillStyle = "#ffe066"; ctx.font = "900 24px sans-serif"; ctx.textAlign = "center";
           ctx.fillText("!", bx, by - 20);
         }
-
-        // 斜落细雨
         if (rainAmt > 0.05) {
-          ctx.strokeStyle = `rgba(245,238,225,${rainAmt * 0.36})`;
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
+          ctx.strokeStyle = `rgba(235,248,244,${rainAmt * 0.4})`;
+          ctx.lineWidth = 1.1; ctx.beginPath();
           for (const r of rainDrops) {
             r.x -= 80 * dt; r.y += r.sp * dt;
             if (r.y > waterY + 120) {
-              if (r.y > waterY && Math.random() < 0.22) rainRipples.push({ x: Math.random() * W, y: waterY + 16 + Math.random() * 110, r: 2, life: 0.6 });
+              if (r.y > waterY && Math.random() < 0.24) rainRipples.push({ x: Math.random() * W, y: waterY + 16 + Math.random() * 110, r: 2, life: 0.6 });
               r.y = -12; r.x = Math.random() * (W + 60);
             }
             ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - 2.5, r.y + r.len);
           }
           ctx.stroke();
         }
-
         for (const p of splashes) {
           ctx.globalAlpha = Math.max(0, p.life / 0.65);
-          ctx.fillStyle = p.gold ? "#ffe066" : "#f5efe5";
+          ctx.fillStyle = p.gold ? "#ffe066" : "#f0f8f4";
           ctx.fillRect(Math.round(p.x), Math.round(p.y), 4, 4);
         }
         ctx.globalAlpha = 1;
 
-        /* ---- 4. 溜鱼槽（神秘游鱼剪影，起鱼前保持未知感！） ---- */
         if (state === "reeling") {
           const gx = W - 78, gy = H * 0.14, gw = 38, gh = H * 0.68;
           ctx.fillStyle = "#2d2622"; ctx.fillRect(gx - 4, gy - 4, gw + 22, gh + 8);
-          ctx.fillStyle = "#345259"; ctx.fillRect(gx, gy, gw, gh);
-          const bh = rod.barRatio * gh;
-          const bTop = gy + (1 - barPos) * gh - bh / 2;
+          ctx.fillStyle = "#2d5956"; ctx.fillRect(gx, gy, gw, gh);
+          const bh = rod.barRatio * gh, bTop = gy + (1 - barPos) * gh - bh / 2;
           const inside = Math.abs(fishPos - barPos) <= rod.barRatio / 2 + 0.025;
           ctx.fillStyle = inside ? "#79b879" : "#d9a07b";
           ctx.fillRect(gx + 2, bTop, gw - 4, bh);
           ctx.strokeStyle = "#f5efe5"; ctx.lineWidth = 2; ctx.strokeRect(gx + 2, bTop, gw - 4, bh);
-
-          // 通用神秘游鱼轮廓（绝不提前剧透是什么鱼）
-          const fy = gy + (1 - fishPos) * gh;
-          drawGridCanvas(ctx, MYSTERY_FISH_GRID, { b: "#26363c", d: "#f5efe5" }, gx + gw / 2, fy, 2.1);
-
+          drawGridCanvas(ctx, MYSTERY_FISH_GRID, { b: "#1f3838", d: "#f5efe5" }, gx + gw / 2, gy + (1 - fishPos) * gh, 2.1);
           const pxBar = gx + gw + 5;
           ctx.fillStyle = "#453730"; ctx.fillRect(pxBar, gy, 9, gh);
           ctx.fillStyle = inside ? "#eab33d" : "#c2553f";
           ctx.fillRect(pxBar, gy + gh * (1 - progress), 9, gh * progress);
         }
 
-        /* ---- 5. 顶部铭牌（含天气标记 + 贝壳币）& 底部提示 & 起鱼卡片 ---- */
-        ctx.fillStyle = "rgba(42,32,28,0.8)"; ctx.fillRect(10, 10, 142, 24);
+        ctx.fillStyle = "rgba(32,48,46,0.82)"; ctx.fillRect(10, 10, 148, 24);
         ctx.fillStyle = rod.trim; ctx.fillRect(10, 10, 4, 24);
-        ctx.fillStyle = "#f5efe5"; ctx.font = "800 11px sans-serif"; ctx.textAlign = "left";
-        ctx.fillText(`${rod.name} · ${dex.coins} 贝壳 · ${raining ? "小雨" : "晚霞"}`, 20, 26);
+        ctx.fillStyle = "#f0f8f4"; ctx.font = "800 11px sans-serif"; ctx.textAlign = "left";
+        ctx.fillText(`${rod.name} · ${dex.coins} 贝壳 · ${raining ? "烟雨" : "青雾"}`, 20, 26);
 
-        ctx.fillStyle = state === "caught" ? "#ffe89e" : "#f5efe5";
+        ctx.fillStyle = state === "caught" ? "#ffe89e" : "#f0f8f4";
         ctx.font = "800 13px sans-serif"; ctx.textAlign = "center";
         ctx.fillText(msg, W / 2, H - 18);
 
         if (state === "caught" && catchInfo) {
-          const cw = 224, ch = 124;
-          const cx = Math.round(W / 2 - cw / 2), cy = Math.round(H * 0.24);
+          const cw = 224, ch = 124, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H * 0.24);
           ctx.fillStyle = "#fff8eb"; ctx.fillRect(cx, cy, cw, ch);
           ctx.strokeStyle = "#2d2622"; ctx.lineWidth = 3; ctx.strokeRect(cx, cy, cw, ch);
           drawGridCanvas(ctx, catchInfo.fish.grid, catchInfo.fish.palette, W / 2, cy + 40, 3.8);
