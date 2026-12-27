@@ -1436,7 +1436,8 @@
     const st = Wx.loadStore();
     const isNight = (document.documentElement.dataset.theme || "clay") === "clay-night";
     const sub = document.getElementById("wx-city-sub");
-    if (sub) sub.textContent = st.cityName || (st.lat !== null ? "已获取位置" : "点下方按钮获取当地天气");
+    const cleanCity = (st.cityName && !Wx.isCoordText(st.cityName)) ? st.cityName : "";
+    if (sub) sub.textContent = cleanCity || (st.lat !== null ? "已获取位置，正在解析地名" : "点下方按钮获取当地天气");
 
     const grid = document.getElementById("wx-summary-grid");
     const metricsRow = document.getElementById("wx-metrics-row");
@@ -1498,11 +1499,27 @@
     });
   }
 
-  function requestGeoAndRefresh(userTriggered = false) {
+  async function requestGeoAndRefresh(userTriggered = false) {
     const Wx = window.OptivibeWeather;
     if (!Wx || !navigator.geolocation) {
       if (userTriggered) showToast("当前设备不支持定位");
       return;
+    }
+    if (!window.isSecureContext) {
+      if (userTriggered) showToast("需在 HTTPS 或本机地址下才能调用定位");
+      return;
+    }
+    // 提前检测浏览器权限状态：若已被永久拒绝，明确提示去设置里开启
+    if (navigator.permissions && typeof navigator.permissions.query === "function") {
+      try {
+        const perm = await navigator.permissions.query({ name: "geolocation" });
+        if (perm.state === "denied") {
+          if (userTriggered) showToast("位置权限已被拒绝，请在浏览器地址栏/系统设置中开启");
+          return;
+        }
+      } catch {
+        // 部分浏览器不支持 permissions.query("geolocation")，继续直接调用
+      }
     }
     if (userTriggered) showToast("正在获取所在位置…");
     navigator.geolocation.getCurrentPosition(
@@ -1517,16 +1534,27 @@
           Wx.reverseCity(cur.lat, cur.lon),
         ]);
         if (fresh) { cur.data = fresh; cur.updatedAt = Date.now(); }
-        if (name) cur.cityName = name;
+        cur.cityName = name && !Wx.isCoordText(name) ? name : "";
         Wx.saveStore(cur);
+        if (fresh && (state.themeMode || "auto") === "auto") applyTheme(false);
         renderWeatherUI();
         if (!document.getElementById("modal-weather")?.hidden) renderWeatherModal();
-        if (userTriggered) { playChime("done"); showToast(name ? `已定位：${name}` : "已更新当地天气"); }
+        if (userTriggered) {
+          playChime("done");
+          showToast(cur.cityName ? `已定位：${cur.cityName}` : "已更新天气，地名稍后自动重试解析");
+        }
       },
-      () => {
-        if (userTriggered) showToast("未允许位置权限，可随时重试");
+      (err) => {
+        if (!userTriggered) return;
+        if (err && err.code === 1) {
+          showToast("位置权限未开启，请在浏览器地址栏/系统设置中允许");
+        } else if (err && err.code === 3) {
+          showToast("定位超时，请检查信号或系统定位开关后重试");
+        } else {
+          showToast("暂时无法获取位置，请检查系统定位服务是否开启");
+        }
       },
-      { enableHighAccuracy: false, timeout: 9000 }
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
     );
   }
 
@@ -1539,7 +1567,7 @@
       return;
     }
     const needWeather = force || !st.data || !Array.isArray(st.data.hourly) || st.data.hourly.length < 10 || Date.now() - st.updatedAt >= Wx.CACHE_TTL;
-    const needCity = force || !st.cityName;
+    const needCity = force || !st.cityName || Wx.isCoordText(st.cityName);
     if (!needWeather && !needCity) {
       renderWeatherUI();
       return;
@@ -1549,7 +1577,7 @@
       needCity ? Wx.reverseCity(st.lat, st.lon) : Promise.resolve(""),
     ]);
     if (fresh) { st.data = fresh; st.updatedAt = Date.now(); }
-    if (city) st.cityName = city;
+    if (city && !Wx.isCoordText(city)) st.cityName = city;
     Wx.saveStore(st);
     if (fresh && (state.themeMode || "auto") === "auto") applyTheme(false);
     renderWeatherUI();

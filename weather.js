@@ -12,13 +12,18 @@ window.OptivibeWeather = (function () {
 
   let activeRaf = null;
 
+  function isCoordText(str) {
+    return typeof str === "string" && /^\s*\d+(?:\.\d+)?°[NS]\s*,\s*\d+(?:\.\d+)?°[EW]\s*$/.test(str);
+  }
+
   function loadStore() {
     try {
       const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || "") || null;
       if (raw) {
+        const cleanCity = isCoordText(raw.cityName) ? "" : (raw.cityName || "");
         return {
           enabled: true,
-          cityName: raw.cityName || "",
+          cityName: cleanCity,
           lat: typeof raw.lat === "number" ? raw.lat : null,
           lon: typeof raw.lon === "number" ? raw.lon : null,
           data: raw.data || null,
@@ -29,7 +34,7 @@ window.OptivibeWeather = (function () {
       const old = JSON.parse(localStorage.getItem(PREV_KEY) || "") || {};
       return {
         enabled: true,
-        cityName: old.cityName || "",
+        cityName: isCoordText(old.cityName) ? "" : (old.cityName || ""),
         lat: typeof old.lat === "number" ? old.lat : null,
         lon: typeof old.lon === "number" ? old.lon : null,
         data: null,
@@ -105,26 +110,82 @@ window.OptivibeWeather = (function () {
     return m ? m[1] : "--:--";
   }
 
-  async function reverseCity(lat, lon) {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=zh-CN&zoom=14`;
+  async function fetchJsonWithTimeout(url, ms = 5500) {
     const ctrl = new AbortController();
-    const tid = setTimeout(() => ctrl.abort(), 6000);
+    const tid = setTimeout(() => ctrl.abort(), ms);
     try {
       const res = await fetch(url, { signal: ctrl.signal });
       clearTimeout(tid);
-      if (res.ok) {
-        const j = await res.json();
-        const a = j.address || {};
-        const city = a.city || a.state || a.province || a.municipality || "";
-        const dist = a.city_district || a.district || a.county || a.suburb || a.town || "";
-        const parts = [city, dist && dist !== city ? dist : ""].filter(Boolean);
-        if (parts.length) return parts.join(" · ");
-        if (j.name) return j.name;
-      }
+      if (!res.ok) return null;
+      return await res.json();
     } catch {
       clearTimeout(tid);
+      return null;
     }
-    return `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`;
+  }
+
+  async function reverseCity(lat, lon) {
+    // 1. OpenStreetMap Nominatim (中文省市+区县)
+    const j1 = await fetchJsonWithTimeout(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=zh-CN&zoom=14`,
+      5500
+    );
+    if (j1 && j1.address) {
+      const a = j1.address;
+      const city = a.city || a.state || a.province || a.municipality || "";
+      const dist = a.city_district || a.district || a.county || a.suburb || a.town || "";
+      const parts = [city, dist && dist !== city ? dist : ""].filter(Boolean);
+      if (parts.length) return parts.join(" · ");
+      if (j1.name) return j1.name;
+    }
+
+    // 2. Photon (Komoot) 备用逆地理编码
+    const j2 = await fetchJsonWithTimeout(
+      `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=default`,
+      5000
+    );
+    const f2 = j2 && Array.isArray(j2.features) && j2.features[0] ? j2.features[0].properties : null;
+    if (f2) {
+      const city = f2.city || f2.state || "";
+      const dist = f2.district || f2.county || f2.locality || f2.name || "";
+      const parts = [city, dist && dist !== city ? dist : ""].filter(Boolean);
+      if (parts.length) return parts.join(" · ");
+    }
+
+    // 3. BigDataCloud 客户端备用（部分地区/IP 可用）
+    const j3 = await fetchJsonWithTimeout(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`,
+      5000
+    );
+    if (j3) {
+      const city = j3.city || j3.principalSubdivision || "";
+      const dist = j3.locality || "";
+      const parts = [city, dist && dist !== city ? dist : ""].filter(Boolean);
+      if (parts.length) return parts.join(" · ");
+    }
+
+    // 全部失败时返回空串，绝不把经纬度缓存成地名
+    return "";
+  }
+
+  async function searchCity(query) {
+    const q = String(query || "").trim();
+    if (!q) return [];
+    const j = await fetchJsonWithTimeout(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=zh&format=json`,
+      6000
+    );
+    if (!j || !Array.isArray(j.results)) return [];
+    return j.results.map((r) => {
+      const subParts = [r.admin1, r.admin2 && r.admin2 !== r.name ? r.admin2 : "", r.country].filter(Boolean);
+      return {
+        name: r.name || "",
+        display: [r.admin1 && r.admin1 !== r.name ? r.admin1 : "", r.name].filter(Boolean).join(" · "),
+        sub: subParts.join(" · "),
+        lat: r.latitude,
+        lon: r.longitude,
+      };
+    });
   }
 
   async function fetchWeather(lat, lon) {
@@ -323,6 +384,7 @@ window.OptivibeWeather = (function () {
 
   return {
     CACHE_TTL,
+    isCoordText,
     loadStore,
     saveStore,
     codeToMood,
@@ -330,6 +392,7 @@ window.OptivibeWeather = (function () {
     getActiveMood,
     getWarmTip,
     reverseCity,
+    searchCity,
     fetchWeather,
     renderSceneCanvas,
   };
