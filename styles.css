@@ -3148,6 +3148,171 @@ button {
   color: var(--ink-sub);
 }
 
+/* ---------- 极简入口区分页（新用户建档 / 存档码找回） ---------- */
+.entry-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  background-image:
+    linear-gradient(var(--bg-dot) 2px, transparent 2px),
+    linear-gradient(90deg, var(--bg-dot) 2px, transparent 2px);
+  background-size: 20px 20px;
+  z-index: 78;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));
+}
+.entry-inner {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  text-align: center;
+}
+.entry-inner.entry-restore {
+  max-width: 340px;
+  height: 100%;
+  justify-content: flex-start;
+  align-items: stretch;
+  text-align: left;
+  gap: 0;
+}
+.entry-restore-top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-bottom: 10px;
+}
+.entry-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 14px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+}
+.entry-back-btn:active {
+  background: var(--surface-alt);
+}
+.entry-title-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 2px;
+}
+.entry-restore-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding-bottom: 36px;
+}
+.entry-mark {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  display: block;
+}
+.entry-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--ink);
+  letter-spacing: 0.5px;
+}
+.entry-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+.entry-btn {
+  width: 100%;
+  min-height: 52px;
+  font-size: 15px;
+  font-weight: 900;
+}
+.entry-textarea {
+  width: 100%;
+  min-height: 156px;
+  background: var(--surface);
+  border: 3px solid var(--border);
+  box-shadow: 3px 3px 0 var(--shadow);
+  padding: 12px;
+  font-size: 13px;
+  resize: none;
+}
+.entry-restore-actions {
+  display: flex;
+  gap: 10px;
+}
+.entry-foot {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-align: center;
+}
+.ob-restore-link {
+  font-size: 12px;
+  color: var(--clay-dark);
+  white-space: nowrap;
+}
+
+/* ---------- 通用暖陶确认框（防误删/防误清空） ---------- */
+.confirm-backdrop {
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px;
+  z-index: 160 !important;
+}
+.confirm-card {
+  width: 100%;
+  max-width: 300px;
+  background: var(--surface);
+  border: 3px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 5px 5px 0 var(--shadow);
+  padding: 20px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+.confirm-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.confirm-desc {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-sub);
+}
+.confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.confirm-btn {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 6px;
+}
+
 /* 自动昼夜柔和过渡 */
 body,
 .phone-app,

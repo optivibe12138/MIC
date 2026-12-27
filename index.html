@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="assets/optivibe-icon-192.png" />
   <link rel="icon" type="image/png" href="assets/optivibe-mark.png" />
   <title>OPTIVIBE</title>
-  <link rel="stylesheet" href="styles.css?v=20261227b" />
+  <link rel="stylesheet" href="styles.css?v=20261227c" />
 </head>
 <body>
   <div class="studio-backdrop-badge" aria-hidden="true">
@@ -438,7 +438,7 @@
             <button type="button" class="setting-row danger" id="action-reset">
               <span>清空全部记录，重新开始</span><span>›</span>
             </button>
-            <input type="file" id="import-file" accept=".json,application/json" hidden />
+            <input type="text" id="import-file-removed" hidden />
           </div>
           <p class="brand-foot">OPTIVIBE</p>
           <p class="privacy-foot">数据仅保存在本机浏览器，建议定期导出备份</p>
@@ -464,12 +464,43 @@
         </div>
       </div>
 
+      <!-- ============== 极简入口区分页（仅本机无存档时出现） ============== -->
+      <div class="entry-overlay" id="entry-choice-overlay" hidden>
+        <div id="entry-pane-pick" class="entry-inner">
+          <img class="entry-mark" src="assets/optivibe-mark.png" alt="OPTIVIBE" />
+          <h2 class="entry-title">欢迎来到这里</h2>
+          <div class="entry-actions">
+            <button type="button" class="px-btn px-btn-clay entry-btn" id="btn-entry-new">
+              <span>新用户 · 开始建档</span>
+            </button>
+            <button type="button" class="px-btn px-btn-cream entry-btn" id="btn-entry-restore">
+              <span>我有存档码 · 找回记录</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="entry-pane-restore" class="entry-inner entry-restore" hidden>
+          <div class="entry-restore-top">
+            <button type="button" class="entry-back-btn" id="btn-entry-back">← 返回</button>
+          </div>
+          <div class="entry-restore-main">
+            <div class="entry-title-row">
+              <h2 class="entry-title">找回存档</h2>
+            </div>
+            <textarea class="ai-scroll entry-textarea" id="entry-restore-text" rows="7" placeholder="粘贴存档码…"></textarea>
+            <div class="entry-restore-actions">
+              <button type="button" class="px-btn px-btn-clay entry-btn" id="btn-entry-do-restore">恢复并进入</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- ============== 新用户 2 步轻建档（每次点 START 都进入） ============== -->
       <div class="onboard-overlay" id="onboard-overlay" hidden>
         <div class="ob-top">
           <button type="button" class="ob-text-btn" id="ob-back" hidden>← 上一步</button>
           <span class="ob-step-tag" id="ob-step-tag">01 / 02</span>
-          <span class="ob-spacer"></span>
+          <button type="button" class="ob-text-btn ob-restore-link" id="ob-goto-restore">我有存档码</button>
         </div>
         <div class="ob-progress"><div class="ob-progress-fill" id="ob-progress-fill"></div></div>
 
@@ -779,20 +810,28 @@
         </div>
         <div id="backup-pane-export">
           <textarea class="ai-scroll" id="backup-export-text" readonly rows="6"></textarea>
-          <div class="sheet-foot" style="gap:8px;margin-top:8px;">
-            <button type="button" class="px-btn px-btn-cream" id="btn-backup-download">下载文件</button>
-            <div class="spacer"></div>
-            <button type="button" class="px-btn px-btn-clay" id="btn-backup-copy">一键复制存档码</button>
+          <div class="sheet-foot" style="margin-top:8px;">
+            <button type="button" class="px-btn px-btn-clay full-btn" id="btn-backup-copy">一键复制存档码</button>
           </div>
         </div>
         <div id="backup-pane-import" hidden>
           <textarea class="ai-scroll" id="backup-import-text" rows="6" placeholder="把复制的存档码粘贴到这里…"></textarea>
-          <div class="sheet-foot" style="gap:8px;margin-top:8px;">
-            <label for="import-file" class="px-btn px-btn-cream" style="cursor:pointer;display:inline-flex;align-items:center;">选 JSON 文件</label>
-            <div class="spacer"></div>
-            <button type="button" class="px-btn px-btn-clay" id="btn-backup-restore">确认恢复存档</button>
+          <div class="sheet-foot" style="margin-top:8px;">
+            <button type="button" class="px-btn px-btn-clay full-btn" id="btn-backup-restore">确认恢复存档</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：通用暖陶像素确认框（防误删/防误清空） -->
+  <div class="modal-backdrop confirm-backdrop" id="modal-confirm" hidden>
+    <div class="confirm-card" role="alertdialog" aria-modal="true">
+      <h3 class="confirm-title" id="confirm-title">确认删除？</h3>
+      <p class="confirm-desc" id="confirm-desc">删除后无法恢复</p>
+      <div class="confirm-actions">
+        <button type="button" class="px-btn px-btn-cream confirm-btn" id="btn-confirm-cancel">取消</button>
+        <button type="button" class="px-btn px-btn-danger confirm-btn" id="btn-confirm-ok">确认删除</button>
       </div>
     </div>
   </div>
@@ -824,7 +863,7 @@
   <script src="pixel-art.js"></script>
   <script src="schema.js"></script>
   <script src="games.js?v=20261221e"></script>
-  <script src="app.js?v=20261227b"></script>
+  <script src="app.js?v=20261227c"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

@@ -1870,6 +1870,45 @@
     };
     document.getElementById("btn-show-cover").addEventListener("click", () => switchTab("home"));
     document.getElementById("action-view-cover").addEventListener("click", showCover);
+    const openEntryChoice = (pane = "pick") => {
+      const ov = document.getElementById("entry-choice-overlay");
+      const pickPane = document.getElementById("entry-pane-pick");
+      const restPane = document.getElementById("entry-pane-restore");
+      if (!ov) return openOnboarding();
+      ov.hidden = false;
+      if (pickPane) pickPane.hidden = pane !== "pick";
+      if (restPane) restPane.hidden = pane !== "restore";
+      if (pane === "restore") {
+        const ta = document.getElementById("entry-restore-text");
+        if (ta) ta.value = "";
+      }
+    };
+    const closeEntryChoice = () => {
+      const ov = document.getElementById("entry-choice-overlay");
+      if (ov) ov.hidden = true;
+    };
+    document.getElementById("btn-entry-new")?.addEventListener("click", () => {
+      closeEntryChoice();
+      openOnboarding();
+      playChime("nav", "quests");
+    });
+    document.getElementById("btn-entry-restore")?.addEventListener("click", () => {
+      openEntryChoice("restore");
+      playChime("open");
+    });
+    document.getElementById("btn-entry-back")?.addEventListener("click", () => {
+      openEntryChoice("pick");
+      playChime("close");
+    });
+    document.getElementById("ob-goto-restore")?.addEventListener("click", () => {
+      document.getElementById("onboard-overlay").hidden = true;
+      openEntryChoice("restore");
+      playChime("open");
+    });
+    document.getElementById("btn-entry-do-restore")?.addEventListener("click", () => {
+      const ta = document.getElementById("entry-restore-text");
+      applyBackupText(ta ? ta.value : "", true);
+    });
     document.getElementById("btn-enter-app").addEventListener("click", () => {
       const cv = document.getElementById("cover-overlay");
       playChime("enter");
@@ -1879,7 +1918,7 @@
         renderAll();
         setTimeout(() => startBgm(), 360);
       } else {
-        openOnboarding();
+        openEntryChoice("pick");
       }
       cv.classList.add("leaving");
       setTimeout(() => { cv.hidden = true; cv.classList.remove("leaving"); }, 320);
@@ -2098,12 +2137,39 @@
     document.getElementById("tile-quests")?.addEventListener("click", () => { playChime("tile", "quests"); switchTab("quests", true); });
     document.getElementById("tile-sleep")?.addEventListener("click", () => { playChime("tile", state.sleepStartAt ? "sleepWake" : "sleepStart"); renderSleepView(); switchTab("sleep", true); });
     document.getElementById("btn-sleep-back")?.addEventListener("click", () => switchTab("home"));
+    let pendingConfirmFn = null;
+    const askConfirm = (title, desc, okLabel, onOk) => {
+      pendingConfirmFn = onOk;
+      const t = document.getElementById("confirm-title");
+      const d = document.getElementById("confirm-desc");
+      const ok = document.getElementById("btn-confirm-ok");
+      if (t) t.textContent = title;
+      if (d) d.textContent = desc;
+      if (ok) ok.textContent = okLabel || "确认删除";
+      openModal("modal-confirm");
+      playChime("open");
+    };
+    document.getElementById("btn-confirm-cancel")?.addEventListener("click", () => {
+      pendingConfirmFn = null;
+      closeModal("modal-confirm");
+      playChime("close");
+    });
+    document.getElementById("btn-confirm-ok")?.addEventListener("click", () => {
+      const fn = pendingConfirmFn;
+      pendingConfirmFn = null;
+      closeModal("modal-confirm");
+      if (typeof fn === "function") fn();
+    });
+
     document.getElementById("btn-sleep-toggle")?.addEventListener("click", toggleSleep);
     document.getElementById("sleep-log-list")?.addEventListener("click", (e) => {
       const del = e.target.closest("[data-sleep-del]");
       if (!del) return;
-      state.sleepLogs.splice(Number(del.dataset.sleepDel), 1);
-      saveState(); renderAll(); playChime("delete"); showToast("已删除这条睡眠记录");
+      const idx = Number(del.dataset.sleepDel);
+      askConfirm("删除这条睡眠记录？", "删除后无法恢复", "确认删除", () => {
+        state.sleepLogs.splice(idx, 1);
+        saveState(); renderAll(); playChime("delete"); showToast("已删除这条睡眠记录");
+      });
     });
 
     // 心情
@@ -2247,10 +2313,13 @@
     document.getElementById("tx-list")?.addEventListener("click", (e) => {
       const del = e.target.closest("[data-tx-del]");
       if (!del) return;
-      const item = (state.transactions || []).find((x) => x.id === del.dataset.txDel);
-      if (item && item.account) applyTxToAssets(item.type, item.account, Number(item.amount) || 0, true);
-      state.transactions = (state.transactions || []).filter((x) => x.id !== del.dataset.txDel);
-      saveState(); renderAll(); playChime("delete"); showToast("已删除并回滚余额");
+      const txId = del.dataset.txDel;
+      const item = (state.transactions || []).find((x) => x.id === txId);
+      askConfirm("删除这笔收支？", "删除后会同步回滚对应账户余额", "确认删除", () => {
+        if (item && item.account) applyTxToAssets(item.type, item.account, Number(item.amount) || 0, true);
+        state.transactions = (state.transactions || []).filter((x) => x.id !== txId);
+        saveState(); renderAll(); playChime("delete"); showToast("已删除并回滚余额");
+      });
     });
     document.getElementById("btn-add-asset")?.addEventListener("click", () => openAssetModal(null));
     document.getElementById("btn-toggle-snapshot-card")?.addEventListener("click", () => {
@@ -2368,8 +2437,11 @@
     document.getElementById("changelog-list")?.addEventListener("click", (e) => {
       const del = e.target.closest("[data-note-del]");
       if (!del) return;
-      state.changelog = state.changelog.filter((x) => x.id !== del.dataset.noteDel);
-      saveState(); renderAll(); playChime("delete"); showToast("已删除");
+      const noteId = del.dataset.noteDel;
+      askConfirm("删除这条碎碎念？", "删除后无法恢复", "确认删除", () => {
+        state.changelog = state.changelog.filter((x) => x.id !== noteId);
+        saveState(); renderAll(); playChime("delete"); showToast("已删除");
+      });
     });
 
     // 工坊上新一次性提示 / 盖小屋货架 / 游戏屋
@@ -2498,11 +2570,13 @@
       if (!act) return;
       if (act.dataset.ghAct === "open") openGameHouse();
       else if (act.dataset.ghAct === "remove") {
-        state.gameHouseInstalled = false;
-        saveState();
-        renderModules();
-        playChime("delete");
-        showToast("已卸下游戏屋");
+        askConfirm("卸下游戏屋？", "只会在首页和工坊隐藏入口，游戏最高分与钓鱼图鉴仍保留", "确认卸下", () => {
+          state.gameHouseInstalled = false;
+          saveState();
+          renderModules();
+          playChime("delete");
+          showToast("已卸下游戏屋");
+        });
       }
     });
 
@@ -2529,12 +2603,12 @@
       } catch {}
       return JSON.stringify(payload);
     };
-    const applyBackupText = (rawText) => {
+    const applyBackupText = (rawText, enterDashboard = false) => {
       const txt = String(rawText || "").trim();
       if (!txt) { showToast("请先粘贴存档码"); return false; }
       try {
         const p = JSON.parse(txt);
-        if (!p || !p.profile) { showToast("存档格式不对"); return false; }
+        if (!p || !p.profile) { showToast("存档码格式不对，请检查是否完整复制"); return false; }
         const gameBest = p._gameBest;
         const fishDex = p._fishDex;
         delete p._gameBest;
@@ -2549,8 +2623,15 @@
         }
         renderAll();
         closeModal("modal-backup");
+        closeEntryChoice();
+        const ob = document.getElementById("onboard-overlay");
+        if (ob) ob.hidden = true;
+        if (enterDashboard || !inDashboard) {
+          inDashboard = true;
+          setTimeout(() => startBgm(), 320);
+        }
         playChime("done");
-        showToast("存档已恢复！");
+        showToast(`欢迎回来，${state.profile.name || "朋友"}！`);
         return true;
       } catch {
         showToast("存档码解析失败，请检查是否完整复制");
@@ -2586,28 +2667,25 @@
       playChime("save");
       showToast("存档码已复制！粘贴发给微信或备忘录");
     });
-    document.getElementById("btn-backup-download")?.addEventListener("click", () => {
-      const b = new Blob([buildBackupPayload()], { type: "application/json" });
-      const u = URL.createObjectURL(b);
-      const a = document.createElement("a");
-      a.href = u; a.download = `optivibe-save-${D.todayStr()}.json`; a.click();
-      URL.revokeObjectURL(u);
-      showToast("存档文件已导出");
-    });
     document.getElementById("btn-backup-restore")?.addEventListener("click", () => {
       const ta = document.getElementById("backup-import-text");
       applyBackupText(ta ? ta.value : "");
     });
-    document.getElementById("import-file").addEventListener("change", (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      const r = new FileReader();
-      r.onload = () => applyBackupText(r.result);
-      r.readAsText(f); e.target.value = "";
-    });
     document.getElementById("action-reset").addEventListener("click", () => {
-      state = window.createDefaultState();
-      saveState(); renderAll(); openOnboarding();
-      showToast("已清空，重新开始");
+      askConfirm("清空全部记录？", "将清除本机所有档案、待办、钱袋、碎碎念、睡眠及小游戏记录，无法撤销", "确认清空", () => {
+        state = window.createDefaultState();
+        try {
+          localStorage.removeItem("optivibe_game_best_v2");
+          localStorage.removeItem("optivibe_fish_dex_v1");
+        } catch {}
+        saveState(); renderAll();
+        const cv = document.getElementById("cover-overlay");
+        if (cv) cv.hidden = false;
+        inDashboard = false;
+        stopBgm(true);
+        playChime("delete");
+        showToast("已清空，重新开始");
+      });
     });
     document.getElementById("btn-copy-ai").addEventListener("click", async () => {
       const t = document.getElementById("ai-context-output").value;
@@ -2650,8 +2728,10 @@
     });
     document.getElementById("btn-delete-quest").addEventListener("click", () => {
       const id = document.getElementById("form-quest").id.value;
-      state.quests = state.quests.filter((x) => x.id !== id);
-      saveState(); closeModal("modal-quest"); renderAll(); playChime("delete"); showToast("已删除");
+      askConfirm("丢弃这条待办？", "删除后无法恢复", "确认丢弃", () => {
+        state.quests = state.quests.filter((x) => x.id !== id);
+        saveState(); closeModal("modal-quest"); renderAll(); playChime("delete"); showToast("已删除");
+      });
     });
     document.getElementById("form-asset").addEventListener("submit", (e) => {
       e.preventDefault(); const f = e.target;
@@ -2663,8 +2743,10 @@
     });
     document.getElementById("btn-delete-asset").addEventListener("click", () => {
       const id = document.getElementById("form-asset").id.value;
-      state.assets = state.assets.filter((x) => x.id !== id);
-      saveState(); closeModal("modal-asset"); renderAll(); playChime("delete"); showToast("已删除资产");
+      askConfirm("删除这个账户 / 负债？", "删除后将重新计算净资产", "确认删除", () => {
+        state.assets = state.assets.filter((x) => x.id !== id);
+        saveState(); closeModal("modal-asset"); renderAll(); playChime("delete"); showToast("已删除资产");
+      });
     });
     document.getElementById("form-module")?.addEventListener("submit", (e) => {
       e.preventDefault(); const f = e.target;
