@@ -125,36 +125,73 @@ window.OptivibeWeather = (function () {
   }
 
   async function reverseCity(lat, lon) {
-    // 1. Photon (Komoot) 首选：实测支持 CORS (*)、响应快、国内直接返回中文省市与街道/区县
-    const j1 = await fetchJsonWithTimeout(
-      `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=default`,
-      8000
-    );
-    const f1 = j1 && Array.isArray(j1.features) && j1.features[0] ? j1.features[0].properties : null;
-    if (f1) {
-      const city = f1.city || f1.state || "";
-      const dist = f1.district || f1.county || f1.locality || "";
-      const parts = [city, dist && dist !== city ? dist : ""].filter(Boolean);
-      if (parts.length) return parts.join(" · ");
-      if (f1.name) return f1.name;
-    }
+    const hasZh = (s) => /[\u4e00-\u9fff]/.test(s);
+    const joinParts = (...arr) => {
+      const out = [];
+      for (const x of arr) {
+        const t = String(x || "").trim();
+        if (t && !out.includes(t)) out.push(t);
+      }
+      return out.join(" · ");
+    };
 
-    // 2. OpenStreetMap Nominatim 备用
-    const j2 = await fetchJsonWithTimeout(
-      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=zh-CN&zoom=14`,
-      6000
-    );
-    if (j2 && j2.address) {
-      const a = j2.address;
-      const city = a.city || a.state || a.province || a.municipality || "";
-      const dist = a.city_district || a.district || a.county || a.suburb || a.town || "";
-      const parts = [city, dist && dist !== city ? dist : ""].filter(Boolean);
-      if (parts.length) return parts.join(" · ");
-      if (j2.name) return j2.name;
-    }
+    const tryPhoton = async () => {
+      const j = await fetchJsonWithTimeout(
+        `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=default`,
+        6500
+      );
+      const p = j && Array.isArray(j.features) && j.features[0] ? j.features[0].properties : null;
+      if (!p) return "";
+      const txt = joinParts(p.city || p.state, p.district || p.county || p.locality);
+      return txt || p.name || "";
+    };
 
-    // 全部失败时返回空串，绝不把经纬度缓存成地名
-    return "";
+    const tryBigDataCloud = async () => {
+      // 浏览器端直接请求（使用用户本机/手机网络 IP，返回中文省市与区县）
+      const j = await fetchJsonWithTimeout(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`,
+        6500
+      );
+      if (!j) return "";
+      return joinParts(j.city || j.principalSubdivision, j.locality);
+    };
+
+    const tryNominatim = async () => {
+      const j = await fetchJsonWithTimeout(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=zh-CN&zoom=14`,
+        6500
+      );
+      if (!j || !j.address) return "";
+      const a = j.address;
+      const txt = joinParts(
+        a.city || a.state || a.province || a.municipality,
+        a.city_district || a.district || a.county || a.suburb || a.town
+      );
+      return txt || j.name || "";
+    };
+
+    const tryArcGIS = async () => {
+      // 全球 CDN 兜底，避免国内移动网络全部超时导致一直显示「正在解析地名」
+      const j = await fetchJsonWithTimeout(
+        `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&location=${lon},${lat}&langCode=zh-CN`,
+        6500
+      );
+      const a = j && j.address ? j.address : null;
+      if (!a) return "";
+      return joinParts(a.City || a.Region, a.District || a.Neighborhood);
+    };
+
+    // 并行请求 4 家免费接口：优先返回中文地名，没有中文时退回任意有效地区名，绝不返回经纬度
+    const results = await Promise.all([
+      tryPhoton(),
+      tryBigDataCloud(),
+      tryNominatim(),
+      tryArcGIS(),
+    ]);
+    const zhHit = results.find((r) => r && !isCoordText(r) && hasZh(r));
+    if (zhHit) return zhHit;
+    const anyHit = results.find((r) => r && !isCoordText(r));
+    return anyHit || "";
   }
 
   async function searchCity(query) {
