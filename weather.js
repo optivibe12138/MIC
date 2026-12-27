@@ -9,6 +9,7 @@ window.OptivibeWeather = (function () {
   const CACHE_KEY = "optivibe_weather_v4";
   const PREV_KEY = "optivibe_weather_v3";
   const CACHE_TTL = 30 * 60 * 1000;
+  const QQ_MAP_KEY = "L7VBZ-QOSEZ-6S3XG-ZHRD3-BJJYT-NBFLI";
 
   let activeRaf = null;
 
@@ -181,7 +182,41 @@ window.OptivibeWeather = (function () {
       return joinParts(a.City || a.Region, a.District || a.Neighborhood);
     };
 
-    // 并行请求 4 家免费接口：优先返回中文地名，没有中文时退回任意有效地区名，绝不返回经纬度
+    const tryTencentJsonp = () => new Promise((resolve) => {
+      if (!QQ_MAP_KEY) { resolve(""); return; }
+      const cbName = "__ovQqGeo_" + Math.random().toString(36).slice(2, 9);
+      const script = document.createElement("script");
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(tid);
+        try { delete window[cbName]; } catch { window[cbName] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+        resolve(val || "");
+      };
+      const tid = setTimeout(() => done(""), 5500);
+      window[cbName] = (res) => {
+        if (res && res.status === 0 && res.result) {
+          const ac = res.result.address_component || {};
+          const ref = res.result.address_reference || {};
+          const city = ac.city || ac.province || "";
+          const dist = ac.district || (ref.town && ref.town.title) || "";
+          done(joinParts(city, dist && dist !== city ? dist : ""));
+          return;
+        }
+        done("");
+      };
+      script.onerror = () => done("");
+      script.src = `https://apis.map.qq.com/ws/geocoder/v1/?location=${encodeURIComponent(lat + "," + lon)}&key=${QQ_MAP_KEY}&output=jsonp&callback=${cbName}`;
+      document.head.appendChild(script);
+    });
+
+    // 1. 优先走腾讯位置服务 JSONP（国内 4G/5G 直连毫秒级返回中文市/区，无需 VPN）
+    const qqHit = await tryTencentJsonp();
+    if (qqHit && !isCoordText(qqHit)) return qqHit;
+
+    // 2. 海外/兜底：并行请求 4 家免费接口，优先返回中文地名
     const results = await Promise.all([
       tryPhoton(),
       tryBigDataCloud(),
