@@ -2519,25 +2519,89 @@
       stopBgm();
       openOnboarding();
     });
-    document.getElementById("action-export").addEventListener("click", () => {
-      const b = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const buildBackupPayload = () => {
+      const payload = { ...state };
+      try {
+        const gb = localStorage.getItem("optivibe_game_best_v2");
+        const fd = localStorage.getItem("optivibe_fish_dex_v1");
+        if (gb) payload._gameBest = JSON.parse(gb);
+        if (fd) payload._fishDex = JSON.parse(fd);
+      } catch {}
+      return JSON.stringify(payload);
+    };
+    const applyBackupText = (rawText) => {
+      const txt = String(rawText || "").trim();
+      if (!txt) { showToast("请先粘贴存档码"); return false; }
+      try {
+        const p = JSON.parse(txt);
+        if (!p || !p.profile) { showToast("存档格式不对"); return false; }
+        const gameBest = p._gameBest;
+        const fishDex = p._fishDex;
+        delete p._gameBest;
+        delete p._fishDex;
+        state = p;
+        saveState();
+        if (gameBest && typeof gameBest === "object") {
+          try { localStorage.setItem("optivibe_game_best_v2", JSON.stringify(gameBest)); } catch {}
+        }
+        if (fishDex && typeof fishDex === "object") {
+          try { localStorage.setItem("optivibe_fish_dex_v1", JSON.stringify(fishDex)); } catch {}
+        }
+        renderAll();
+        closeModal("modal-backup");
+        playChime("done");
+        showToast("存档已恢复！");
+        return true;
+      } catch {
+        showToast("存档码解析失败，请检查是否完整复制");
+        return false;
+      }
+    };
+    const openBackupModal = (tab = "export") => {
+      document.querySelectorAll("#backup-seg [data-backup-tab]").forEach((b) => b.classList.toggle("active", b.dataset.backupTab === tab));
+      document.getElementById("backup-pane-export").hidden = tab !== "export";
+      document.getElementById("backup-pane-import").hidden = tab !== "import";
+      if (tab === "export") {
+        const ta = document.getElementById("backup-export-text");
+        if (ta) ta.value = buildBackupPayload();
+      } else {
+        const ta = document.getElementById("backup-import-text");
+        if (ta) ta.value = "";
+      }
+      openModal("modal-backup");
+      playChime("open");
+    };
+    document.getElementById("backup-seg")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-backup-tab]");
+      if (!b) return;
+      openBackupModal(b.dataset.backupTab);
+    });
+    document.getElementById("action-export").addEventListener("click", () => openBackupModal("export"));
+    document.getElementById("action-import").addEventListener("click", () => openBackupModal("import"));
+    document.getElementById("btn-backup-copy")?.addEventListener("click", async () => {
+      const ta = document.getElementById("backup-export-text");
+      const val = ta ? ta.value : buildBackupPayload();
+      try { await navigator.clipboard.writeText(val); }
+      catch { if (ta) { ta.select(); document.execCommand("copy"); } }
+      playChime("save");
+      showToast("存档码已复制！粘贴发给微信或备忘录");
+    });
+    document.getElementById("btn-backup-download")?.addEventListener("click", () => {
+      const b = new Blob([buildBackupPayload()], { type: "application/json" });
       const u = URL.createObjectURL(b);
       const a = document.createElement("a");
       a.href = u; a.download = `optivibe-save-${D.todayStr()}.json`; a.click();
       URL.revokeObjectURL(u);
-      showToast("存档已导出");
+      showToast("存档文件已导出");
     });
-    document.getElementById("action-import").addEventListener("click", () => document.getElementById("import-file").click());
+    document.getElementById("btn-backup-restore")?.addEventListener("click", () => {
+      const ta = document.getElementById("backup-import-text");
+      applyBackupText(ta ? ta.value : "");
+    });
     document.getElementById("import-file").addEventListener("change", (e) => {
       const f = e.target.files[0]; if (!f) return;
       const r = new FileReader();
-      r.onload = () => {
-        try {
-          const p = JSON.parse(String(r.result));
-          if (!p.profile) return showToast("存档格式不对");
-          state = p; saveState(); renderAll(); showToast("存档已读取");
-        } catch { showToast("读取失败"); }
-      };
+      r.onload = () => applyBackupText(r.result);
       r.readAsText(f); e.target.value = "";
     });
     document.getElementById("action-reset").addEventListener("click", () => {

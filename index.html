@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="assets/optivibe-icon-192.png" />
   <link rel="icon" type="image/png" href="assets/optivibe-mark.png" />
   <title>OPTIVIBE</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261227b" />
 </head>
 <body>
   <div class="studio-backdrop-badge" aria-hidden="true">
@@ -430,10 +430,10 @@
               <span>回到封面页</span><span>›</span>
             </button>
             <button type="button" class="setting-row" id="action-export">
-              <span>导出本地存档 (JSON)</span><span>›</span>
+              <span>备份 / 复制存档码</span><span>›</span>
             </button>
             <button type="button" class="setting-row" id="action-import">
-              <span>导入本地存档 (JSON)</span><span>›</span>
+              <span>恢复 / 导入存档</span><span>›</span>
             </button>
             <button type="button" class="setting-row danger" id="action-reset">
               <span>清空全部记录，重新开始</span><span>›</span>
@@ -761,6 +761,42 @@
     </div>
   </div>
 
+  <!-- 弹窗：存档备份与迁移（免下载文件 · 一键复制/粘贴存档码，兼容微信与桌面 App） -->
+  <div class="modal-backdrop" id="modal-backup" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div>
+          <h3>存档备份与迁移</h3>
+          <p class="sheet-sub">复制存档码发给微信/备忘录，到桌面 App 粘贴即可恢复</p>
+        </div>
+        <button type="button" class="sheet-x" data-close="modal-backup">×</button>
+      </div>
+      <div class="sheet-body">
+        <div class="px-seg full" id="backup-seg">
+          <button type="button" class="active" data-backup-tab="export">复制备份</button>
+          <button type="button" data-backup-tab="import">粘贴恢复</button>
+        </div>
+        <div id="backup-pane-export">
+          <textarea class="ai-scroll" id="backup-export-text" readonly rows="6"></textarea>
+          <div class="sheet-foot" style="gap:8px;margin-top:8px;">
+            <button type="button" class="px-btn px-btn-cream" id="btn-backup-download">下载文件</button>
+            <div class="spacer"></div>
+            <button type="button" class="px-btn px-btn-clay" id="btn-backup-copy">一键复制存档码</button>
+          </div>
+        </div>
+        <div id="backup-pane-import" hidden>
+          <textarea class="ai-scroll" id="backup-import-text" rows="6" placeholder="把复制的存档码粘贴到这里…"></textarea>
+          <div class="sheet-foot" style="gap:8px;margin-top:8px;">
+            <label for="import-file" class="px-btn px-btn-cream" style="cursor:pointer;display:inline-flex;align-items:center;">选 JSON 文件</label>
+            <div class="spacer"></div>
+            <button type="button" class="px-btn px-btn-clay" id="btn-backup-restore">确认恢复存档</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 弹窗：AI 军师 -->
   <div class="modal-backdrop" id="modal-ai" hidden>
     <div class="px-sheet" role="dialog" aria-modal="true">
@@ -788,7 +824,7 @@
   <script src="pixel-art.js"></script>
   <script src="schema.js"></script>
   <script src="games.js?v=20261221e"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=20261227b"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

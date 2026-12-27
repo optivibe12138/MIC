@@ -228,6 +228,10 @@ button {
 
 /* 真正的手机屏幕 / 窄屏：无缝满屏 */
 @media (max-width: 560px) {
+  html,
+  body {
+    background: var(--nav-bg);
+  }
   .studio-backdrop-badge {
     display: none;
   }
