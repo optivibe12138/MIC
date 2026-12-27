@@ -322,5 +322,165 @@ window.PixelArt = (function () {
     `;
   }
 
-  return { icon, avatar, campScene };
+  /* ---------- 分层像素纸娃娃换装系统（帽子 / 上衣 / 下衣 / 手持装备） ---------- */
+  const AVATAR_PRESETS = {
+    0: { hat: "band",   top: "sage",  bottom: "brown",    item: "sword" },
+    1: { hat: "travel", top: "clay",  bottom: "brown",    item: "lantern" },
+    2: { hat: "straw",  top: "moss",  bottom: "khaki",    item: "rod" },
+  };
+  const TOP_COLORS = {
+    sage:  { main: "#467058", sub: "#365944", trim: "#c27652" },
+    clay:  { main: "#a85c3b", sub: "#854429", trim: "#f5e8d0" },
+    moss:  { main: "#4f7a68", sub: "#3c5e50", trim: "#f5e8d0" },
+    cream: { main: "#e6dbc8", sub: "#cbbba0", trim: "#c27652" },
+    slate: { main: "#50657a", sub: "#3a4b5c", trim: "#f2c14e" },
+  };
+  const BOT_COLORS = {
+    brown:    "#4a2d1b",
+    khaki:    "#736352",
+    charcoal: "#3e3a38",
+  };
+
+  function customAvatar(size = 64, mood = "smile", look = null) {
+    const lk = { ...AVATAR_PRESETS[0], ...(look || {}) };
+    let eyes, mouth, cheek = "", moodFx = "";
+    if (mood === "calm") {
+      eyes = px(7, 9, 1, 1, "#2d221c") + px(8, 8, 1, 1, "#2d221c") +
+             px(12, 8, 1, 1, "#2d221c") + px(13, 9, 1, 1, "#2d221c");
+      mouth = px(9, 11, 3, 1, "#9e5536");
+      cheek = px(6, 10, 1, 1, "#eb9f8b") + px(14, 10, 1, 1, "#eb9f8b");
+      moodFx = px(1, 3, 2, 1, "#6da373") + px(2, 2, 1, 1, "#9ad19f") + px(1, 4, 1, 1, "#4f7d54");
+    } else if (mood === "tired") {
+      eyes = px(7, 8, 1, 1, "#6e5a50") + px(8, 9, 1, 1, "#2d221c") +
+             px(13, 8, 1, 1, "#6e5a50") + px(12, 9, 1, 1, "#2d221c");
+      mouth = px(9, 11, 3, 1, "#855240") + px(8, 12, 1, 1, "#855240") + px(12, 12, 1, 1, "#855240");
+      cheek = px(6, 10, 1, 1, "#d4a89d") + px(14, 10, 1, 1, "#d4a89d");
+      moodFx = px(14, 5, 1, 3, "#6baed4") + px(14, 4, 1, 1, "#b5e0f5");
+    } else if (mood === "lazy") {
+      eyes = px(7, 9, 2, 1, "#2d221c") + px(12, 9, 2, 1, "#2d221c");
+      mouth = px(9, 11, 3, 1, "#9e5536") + px(10, 12, 1, 1, "#c27652");
+      moodFx = px(1, 2, 2, 1, "#cbb594") + px(2, 3, 1, 1, "#cbb594") + px(1, 4, 2, 1, "#cbb594");
+    } else {
+      eyes = px(7, 8, 1, 2, "#2d221c") + px(13, 8, 1, 2, "#2d221c") +
+             px(7, 8, 1, 1, "#5c4638") + px(13, 8, 1, 1, "#5c4638");
+      mouth = px(8, 11, 5, 1, "#9e5536") + px(9, 12, 3, 1, "#d47d60");
+      cheek = px(6, 10, 1, 1, "#f2a08b") + px(14, 10, 1, 1, "#f2a08b");
+    }
+
+    // 1. 细腻帽子与发丝高光（5 款轮廓鲜明）
+    let hatSvg =
+      px(6, 3, 9, 2, "#3d2619") + px(5, 4, 11, 3, "#5c3b28") +
+      px(7, 4, 3, 1, "#82573d") + px(5, 7, 1, 3, "#4f3222") + px(15, 7, 1, 2, "#4f3222");
+    if (lk.hat === "band") {
+      hatSvg =
+        px(6, 2, 9, 2, "#3d2619") + px(5, 3, 11, 3, "#5c3b28") + px(7, 3, 3, 1, "#82573d") +
+        px(5, 6, 11, 1, "#c2553f") + px(5, 6, 11, 1, "#c96649") +
+        px(2, 6, 3, 1, "#b34d34") + px(1, 7, 3, 1, "#8f3a25") + px(0, 8, 2, 1, "#702a1b") +
+        px(5, 7, 1, 3, "#4f3222");
+    } else if (lk.hat === "travel") {
+      hatSvg =
+        px(6, 1, 9, 2, "#3e2618") + px(5, 2, 11, 3, "#5e3c27") +
+        px(2, 5, 17, 2, "#4a2e1e") + px(3, 5, 15, 1, "#6e472f") +
+        px(5, 4, 11, 1, "#c27652") + px(14, 2, 2, 2, "#e8c47a"); // 帽侧小羽毛
+    } else if (lk.hat === "straw") {
+      hatSvg =
+        px(6, 1, 9, 2, "#d9aa4e") + px(5, 3, 11, 2, "#f0c973") +
+        px(1, 5, 19, 2, "#c9973e") + px(2, 5, 17, 1, "#e6be67") +
+        px(5, 4, 11, 1, "#c2553f") + px(8, 3, 2, 1, "#fae3a2"); // 编织高光
+    } else if (lk.hat === "beanie") {
+      hatSvg =
+        px(9, 0, 3, 2, "#fcf6eb") +
+        px(6, 2, 9, 2, "#c2553f") + px(5, 4, 11, 2, "#a3412d") +
+        px(5, 3, 11, 1, "#d9755d") + // 针织条纹
+        px(4, 6, 13, 2, "#f5e8d0") + px(6, 6, 1, 2, "#dfd0b6") + px(10, 6, 1, 2, "#dfd0b6") + px(14, 6, 1, 2, "#dfd0b6");
+    }
+
+    // 2. 脸部轮廓与柔和下巴阴影
+    const faceSvg =
+      px(6, 7, 9, 6, "#f7d9be") +
+      px(6, 12, 9, 1, "#ebbfa0") +
+      px(5, 7, 1, 5, "#4a3224") + px(15, 7, 1, 5, "#4a3224") +
+      eyes + cheek + mouth;
+
+    // 3. 精致上衣（每款独立领口 / 纽扣 / 围巾 / 口袋细节）
+    let topSvg = "";
+    const tc = TOP_COLORS[lk.top] || TOP_COLORS.sage;
+    if (lk.top === "clay") {
+      // 陶土斗篷 + 蓬松奶白围巾
+      topSvg =
+        px(4, 13, 13, 2, "#f5e8d0") + px(5, 13, 11, 1, "#fffaf0") +
+        px(4, 15, 13, 4, "#a85c3b") + px(6, 15, 9, 4, "#8f4b2e") +
+        px(10, 15, 1, 4, "#5c2e1b") + px(9, 16, 1, 1, "#f2c14e");
+    } else if (lk.top === "moss") {
+      // 青绿探险马甲 + 内衬 + 双口袋
+      topSvg =
+        px(5, 13, 11, 6, "#4f7a68") + px(9, 13, 3, 6, "#f5e8d0") +
+        px(6, 16, 2, 2, "#355447") + px(13, 16, 2, 2, "#355447") +
+        px(5, 13, 1, 6, "#324d42") + px(15, 13, 1, 6, "#324d42");
+    } else if (lk.top === "cream") {
+      // 米白针织毛衣 + 暖陶菱格纹
+      topSvg =
+        px(5, 13, 11, 6, "#f2e6d5") + px(6, 13, 9, 1, "#c27652") +
+        px(7, 15, 2, 2, "#d99d79") + px(12, 15, 2, 2, "#d99d79") +
+        px(9, 17, 3, 1, "#c27652") + px(5, 18, 11, 1, "#d9c7b0");
+    } else if (lk.top === "slate") {
+      // 暮蓝短夹克 + 翻领 + 黄铜亮扣
+      topSvg =
+        px(5, 13, 11, 6, "#4a6178") + px(6, 13, 3, 2, "#6a86a3") + px(12, 13, 3, 2, "#6a86a3") +
+        px(9, 14, 3, 5, "#f5eee3") + px(10, 15, 1, 1, "#eab33d") + px(10, 17, 1, 1, "#eab33d") +
+        px(5, 18, 11, 1, "#324252");
+    } else {
+      // 深青披风 + 陶土肩扣 + 金扣腰带
+      topSvg =
+        px(4, 13, 13, 6, "#467058") + px(6, 13, 9, 2, "#c27652") +
+        px(5, 17, 11, 1, "#3b281c") + px(9, 17, 3, 1, "#f2c14e") +
+        px(4, 15, 2, 4, "#31523f") + px(15, 15, 2, 4, "#31523f");
+    }
+
+    // 4. 下衣 / 旅靴
+    const bc = BOT_COLORS[lk.bottom] || BOT_COLORS.brown;
+    const botSvg =
+      px(6, 19, 3, 3, bc) + px(12, 19, 3, 3, bc) +
+      px(6, 21, 4, 1, "#2d1d14") + px(12, 21, 4, 1, "#2d1d14");
+
+    // 5. 高辨识手持装备
+    let itemSvg = "";
+    if (lk.item === "sword") {
+      itemSvg =
+        px(20, 1, 2, 2, "#ffffff") + px(20, 3, 2, 9, "#dbe4eb") + px(21, 3, 1, 9, "#a3b5c4") +
+        px(18, 12, 6, 1, "#c27652") + px(20, 13, 2, 4, "#75462b") +
+        px(16, 13, 3, 2, "#f7d9be") + px(20, 16, 2, 1, "#eab33d");
+    } else if (lk.item === "lantern") {
+      itemSvg =
+        px(15, 12, 4, 2, tc.main) + px(18, 12, 2, 2, "#f7d9be") +
+        px(20, 8, 1, 5, "#4a2e1e") + px(18, 7, 5, 1, "#4a2e1e") +
+        px(17, 9, 7, 7, "rgba(255,216,94,0.3)") +
+        px(18, 8, 5, 1, "#2d221c") + px(18, 15, 5, 1, "#2d221c") +
+        px(18, 9, 1, 6, "#593b2a") + px(22, 9, 1, 6, "#593b2a") +
+        px(19, 9, 3, 6, "#ffd966") + px(20, 11, 1, 3, "#fff9dc");
+    } else if (lk.item === "rod") {
+      itemSvg =
+        px(16, 13, 2, 2, "#f7d9be") +
+        px(15, 14, 2, 1, "#6e472c") + px(17, 12, 2, 2, "#875736") +
+        px(18, 10, 2, 2, "#875736") + px(20, 7, 2, 3, "#a36c45") +
+        px(22, 4, 2, 3, "#c28557") + px(24, 3, 1, 1, "#593b2a") +
+        px(24, 4, 1, 10, "rgba(180,175,165,0.9)") +
+        px(23, 14, 3, 2, "#d45d4a") + px(23, 16, 3, 1, "#f7f3eb");
+    } else if (lk.item === "cup") {
+      itemSvg =
+        px(16, 13, 2, 2, "#f7d9be") +
+        px(18, 12, 5, 5, "#fcf8f2") + px(18, 12, 5, 1, "#b5855b") +
+        px(23, 13, 1, 3, "#d4c0a5") + px(18, 16, 5, 1, "#dfd0b8") +
+        px(19, 9, 1, 2, "rgba(255,255,255,0.8)") + px(21, 8, 1, 2, "rgba(255,255,255,0.7)");
+    } else if (lk.item === "book") {
+      itemSvg =
+        px(16, 13, 2, 2, "#f7d9be") +
+        px(18, 11, 6, 7, "#c2553f") + px(19, 12, 4, 2, "#f5e8d0") +
+        px(18, 17, 6, 1, "#f7eedb") + px(21, 16, 1, 3, "#eab33d");
+    }
+
+    return `<svg class="px-svg px-bob" width="${size}" height="${size}" viewBox="0 0 26 22" shape-rendering="crispEdges" aria-hidden="true">${moodFx}${hatSvg}${faceSvg}${topSvg}${botSvg}${itemSvg}</svg>`;
+  }
+
+  return { icon, avatar, customAvatar, AVATAR_PRESETS, campScene };
 })();

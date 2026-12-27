@@ -729,7 +729,7 @@ window.OptivibeGames = (function () {
       let holding = false, jumpBuffer = 0, coyoteTimer = 0;
       let slideTimer = 0;
       let dist = 0, bonusPts = 0, speed = 305;
-      let obs = [], coins = [], dust = [], rainDrops = [], splashes = [];
+      let obs = [], coins = [], dust = [], floats = [], rainDrops = [], splashes = [];
       let rainAmt = 0, rainTimer = 8, raining = false;
       let lastKind = "none", seenHigh = false, seenOver = false;
       let nextDist = 110;
@@ -892,10 +892,11 @@ window.OptivibeGames = (function () {
           const hx = px + 4, hh = isSliding ? 14 : 28, hy = py - hh - 2, hw = isSliding ? 16 : 12;
 
           for (const c of coins) {
-            if (Math.abs(c.x - (hx + hw / 2)) < 18 && Math.abs(c.y - (hy + hh / 2)) < 18) {
+            if (Math.abs(c.x - (hx + hw / 2)) < 24 && Math.abs(c.y - (hy + hh / 2)) < 24) {
               c.taken = true; bonusPts += 3; setScore(Math.floor(dist) + bonusPts);
-              sfx(getSettings, 659, 988, 0.14, 0.18, "sine");
-              for (let i = 0; i < 5; i++) dust.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 90, vy: -40 + Math.random() * 60, life: 0.26, gold: true });
+              floats.push({ x: c.x, y: c.y - 8, txt: "+3", life: 0.6 });
+              sfx(getSettings, 659, 988, 0.14, 0.2, "sine");
+              for (let i = 0; i < 6; i++) dust.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 100, vy: -45 + Math.random() * 65, life: 0.28, gold: true });
             }
           }
           for (const o of obs) {
@@ -917,6 +918,8 @@ window.OptivibeGames = (function () {
         rainAmt += ((raining ? 1 : 0) - rainAmt) * Math.min(1, dt * 0.9);
         dust.forEach((d) => { d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt; });
         dust = dust.filter((d) => d.life > 0);
+        floats.forEach((f) => { f.y -= 38 * dt; f.life -= dt; });
+        floats = floats.filter((f) => f.life > 0);
         splashes.forEach((sp) => { sp.life -= dt; });
         splashes = splashes.filter((sp) => sp.life > 0);
 
@@ -1022,6 +1025,14 @@ window.OptivibeGames = (function () {
         for (const d of dust) {
           ctx.globalAlpha = Math.max(0, d.life / 0.3);
           ctx.fillStyle = d.gold ? "#ffe066" : "#e8c4a0"; ctx.fillRect(d.x, d.y, 4, 4);
+        }
+        ctx.globalAlpha = 1;
+        for (const f of floats) {
+          ctx.globalAlpha = Math.max(0, f.life / 0.6);
+          ctx.fillStyle = "#ffe066";
+          ctx.font = "900 14px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(f.txt, Math.round(f.x), Math.round(f.y));
         }
         ctx.globalAlpha = 1;
         // 高速微弱速度线增强冲刺感

@@ -720,10 +720,25 @@
     renderAvatarChoices("pf-avatar-picker", 0, 52);
   }
 
+  function parseHHMM(s) {
+    const m = String(s || "").match(/^(\d{2}):(\d{2})$/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  }
+
   function getAutoThemeByTime() {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
-    // 白天 06:30–19:00；夜间 19:00–06:30 自动切到陶土夜灯
+    if (window.OptivibeWeather) {
+      const st = window.OptivibeWeather.loadStore();
+      if (st && st.data) {
+        const rise = parseHHMM(st.data.sunrise);
+        const set = parseHHMM(st.data.sunset);
+        if (rise !== null && set !== null) {
+          // 真实日落后再延后 15 分钟入夜（保留黄昏过渡），日出前 15 分钟渐亮
+          return mins >= set + 15 || mins < rise - 15 ? "clay-night" : "clay";
+        }
+      }
+    }
     return mins >= 19 * 60 || mins < 6 * 60 + 30 ? "clay-night" : "clay";
   }
 
@@ -735,7 +750,7 @@
     document.documentElement.setAttribute("data-theme", t);
     document.getElementById("theme-ico").textContent = t === "clay-night" ? "☀" : "☾";
     const mt = document.querySelector('meta[name="theme-color"]');
-    if (mt) mt.setAttribute("content", t === "clay-night" ? "#241c18" : "#c27652");
+    if (mt) mt.setAttribute("content", t === "clay-night" ? "#241c18" : "#f5efe5");
     document.getElementById("camp-bg").innerHTML = P.campScene(t);
     document.getElementById("btn-sound").classList.toggle("muted", !state.sound);
     document.querySelectorAll("#volume-seg button").forEach((b) => {
@@ -815,7 +830,8 @@
     if (ftb) ftb.hidden = !state.onboarded || Boolean(state.firstTipDismissed);
 
     const mood = MOODS[state.mood] ? state.mood : "smile";
-    document.getElementById("camp-avatar").innerHTML = P.avatar(44, mood, state.profile.avatarId || 0);
+    const avatarLook = state.profile.look || (P.AVATAR_PRESETS ? P.AVATAR_PRESETS[Number(state.profile.avatarId) || 0] : null);
+    document.getElementById("camp-avatar").innerHTML = P.customAvatar ? P.customAvatar(54, mood, avatarLook) : P.avatar(54, mood, state.profile.avatarId || 0);
     document.querySelectorAll("#mood-btns .mood-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.mood === mood);
     });
@@ -837,24 +853,29 @@
     const { gross, debt, net } = calcAssets();
     const prev = getPrevSnapshot();
     const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setText("asset-net-value", hasAssets ? fmtG(net) : "--");
-    setText("asset-summary-foot", hasAssets ? `总资产 ${fmtG(gross)} · 待还 ${fmtG(debt)}` : "总资产 ¥0 · 待还 ¥0");
-    setText("asset-hero-net", hasAssets ? fmtG(net) : "--");
-    setText("hero-gross-val", fmtG(gross));
-    setText("hero-debt-val", debt > 0 ? `-${fmtG(debt)}` : "¥0");
-    setText("asset-hero-sub", hasAssets ? `总资产 ${fmtG(gross)} · 待还 ${fmtG(debt)}` : "总资产 ¥0 · 待还 ¥0");
-
-    let dc = "delta-chip neutral", dt = hasAssets ? "待对比" : "空";
-    if (hasAssets && prev && typeof prev.netAssets === "number") {
-      const diff = net - prev.netAssets;
-      if (diff > 0) { dc = "delta-chip up"; dt = `${fmtG(diff, true)} ↑`; }
-      else if (diff < 0) { dc = "delta-chip down"; dt = `${fmtG(diff, true)} ↓`; }
-      else dt = "持平";
+    const txs = state.transactions || [];
+    const finToday = D.todayStr();
+    const mPrefix = finToday.slice(0, 7);
+    const weekStart = isoOffset(-6);
+    const sumScope = (list) => {
+      let inc = 0, exp = 0;
+      list.forEach((t) => {
+        if (t.type === "income") inc += Number(t.amount) || 0;
+        else exp += Number(t.amount) || 0;
+      });
+      return { inc, exp, bal: inc - exp };
+    };
+    const dayS = sumScope(txs.filter((t) => t.date === finToday));
+    const weekS = sumScope(txs.filter((t) => (t.date || "") >= weekStart));
+    const monthS = sumScope(txs.filter((t) => (t.date || "").startsWith(mPrefix)));
+    const fmtSigned = (v) => (v > 0 ? `+¥${v.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}` : v < 0 ? `-¥${Math.abs(v).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}` : "¥0");
+    setText("asset-net-value", fmtSigned(monthS.bal));
+    setText("asset-summary-foot", `今日 ${dayS.exp > 0 ? `-¥${dayS.exp.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}` : "¥0"} · 本周 ${weekS.exp > 0 ? `-¥${weekS.exp.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}` : "¥0"}`);
+    const pill = document.getElementById("asset-delta-pill");
+    if (pill) {
+      pill.className = monthS.bal > 0 ? "delta-chip up" : monthS.bal < 0 ? "delta-chip down" : "delta-chip neutral";
+      pill.textContent = "本月";
     }
-    ["asset-delta-pill", "asset-hero-delta"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) { el.className = dc; el.textContent = dt; }
-    });
 
     // 碎碎念卡（零刻意文案）
     const pureNotes = (state.changelog || []).filter((l) => l.type === "note" && !l.system);
@@ -930,9 +951,19 @@
   }
 
   let selectedTodoDate = D.todayStr();
-  let financePeriod = "week";
+  let financePeriod = "day";
   let txType = "expense";
   let txCat = "餐饮";
+  let quickTodoRemind = 0;
+  const EXP_CATS = ["餐饮", "日用", "交通", "购物", "娱乐", "其他"];
+  const INC_CATS = ["工资", "兼职", "礼金", "退款", "其他"];
+  function renderTxCategoryChips() {
+    const wrap = document.getElementById("tx-cat-chips");
+    if (!wrap) return;
+    const list = txType === "income" ? INC_CATS : EXP_CATS;
+    if (!list.includes(txCat)) txCat = list[0];
+    wrap.innerHTML = list.map((c) => `<button type="button" class="chip ${c === txCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("");
+  }
   let noteTag = "随记";
 
   function isoOffset(days) {
@@ -964,15 +995,34 @@
     const el = document.getElementById("quest-list");
     if (!el) return;
     const today = D.todayStr();
+    const renderRow = (q, isOverdue = false) => {
+      const remTxt = Number(q.remindDays) > 0 ? `<span class="todo-rem-badge">提前${q.remindDays}天</span>` : "";
+      const subParts = [];
+      if (isOverdue) subParts.push(`原定 ${D.formatShort(q.dueDate)}`);
+      if (q.tag) subParts.push(q.tag);
+      const meta = subParts.length ? `<div class="quest-sub">${esc(subParts.join(" · "))}</div>` : "";
+      const moveBtn = isOverdue ? `<button type="button" class="todo-move-btn" data-action="move-today">移到今天</button>` : "";
+      return `<div class="quest-row ${q.done ? "done" : ""}" data-id="${esc(q.id)}"><div class="quest-top"><button type="button" class="px-check ${q.done ? "checked" : ""}" data-action="toggle" aria-label="完成">${q.done ? "✓" : ""}</button><div class="quest-name-wrap" data-action="edit"><div class="quest-name">${esc(q.title)}${remTxt}</div>${meta}</div>${moveBtn}<button type="button" class="mini-del-btn" data-action="del" aria-label="删除">×</button></div></div>`;
+    };
+
+    const overdue = selectedTodoDate === today
+      ? state.quests.filter((q) => !q.done && (q.dueDate || today) < today)
+      : [];
     const list = state.quests
       .filter((q) => (q.dueDate || today) === selectedTodoDate)
       .sort((a, b) => (a.done === b.done ? 0 : a.done ? 1 : -1));
-    el.innerHTML = list.length
-      ? list.map((q) => {
-          const meta = q.tag ? `<div class="quest-sub">${esc(q.tag)}</div>` : "";
-          return `<div class="quest-row ${q.done ? "done" : ""}" data-id="${esc(q.id)}"><div class="quest-top"><button type="button" class="px-check ${q.done ? "checked" : ""}" data-action="toggle" aria-label="完成">${q.done ? "✓" : ""}</button><div class="quest-name-wrap" data-action="edit"><div class="quest-name">${esc(q.title)}</div>${meta}</div><button type="button" class="mini-del-btn" data-action="del" aria-label="删除">×</button></div></div>`;
-        }).join("")
-      : `<div class="empty-tip">${selectedTodoDate === today ? "今天还没安排，在上面写一件吧" : "这一天目前空着"}</div>`;
+
+    const parts = [];
+    if (overdue.length) {
+      parts.push(`<div class="todo-overdue-head"><span>逾期未完成（${overdue.length}）</span></div>`);
+      parts.push(overdue.map((q) => renderRow(q, true)).join(""));
+    }
+    if (list.length) {
+      parts.push(list.map((q) => renderRow(q, false)).join(""));
+    } else if (!overdue.length) {
+      parts.push(`<div class="empty-tip">${selectedTodoDate === today ? "今天还没安排" : "这一天目前空着"}</div>`);
+    }
+    el.innerHTML = parts.join("");
   }
 
   function renderFinanceOverview() {
@@ -1035,57 +1085,78 @@
   let diaryTagFilter = "all";
 
   function renderAssets() {
-    const { cash, invest, other, gross } = calcAssets();
-    const bar = document.getElementById("asset-bar");
-    if (bar) bar.innerHTML = gross > 0
-      ? [
-          cash > 0 ? `<div class="seg-cash" style="width:${(cash / gross) * 100}%"></div>` : "",
-          invest > 0 ? `<div class="seg-invest" style="width:${(invest / gross) * 100}%"></div>` : "",
-          other > 0 ? `<div class="seg-other" style="width:${(other / gross) * 100}%"></div>` : "",
-        ].join("")
-      : "";
-    const monthPrefix = D.todayStr().slice(0, 7);
     const txs = state.transactions || [];
-    let mIn = 0, mOut = 0;
-    txs.filter((t) => (t.date || "").startsWith(monthPrefix)).forEach((t) => {
-      if (t.type === "income") mIn += Number(t.amount) || 0;
-      else mOut += Number(t.amount) || 0;
-    });
-    const miEl = document.getElementById("month-income");
-    const moEl = document.getElementById("month-expense");
-    if (miEl) miEl.textContent = `¥${mIn.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}`;
-    if (moEl) moEl.textContent = `¥${mOut.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}`;
-    renderFinanceOverview();
+    const todayStr = D.todayStr();
+    const yesterdayStr = isoOffset(-1);
+    const weekStart = isoOffset(-6);
+    const mPrefix = todayStr.slice(0, 7);
 
-    const regularAssets = state.assets.filter((a) => a.category !== "debt" && a.category !== "loan");
-    const debtAssets = state.assets.filter((a) => a.category === "debt" || a.category === "loan");
-    const snapCard = document.getElementById("snapshot-bal-card");
-    if (snapCard && state.assets.length === 0) {
-      snapCard.hidden = false;
+    const inPeriod = (t) => {
+      const d = t.date || "";
+      if (financePeriod === "day") return d === todayStr;
+      if (financePeriod === "week") return d >= weekStart;
+      return d.startsWith(mPrefix);
+    };
+    const scope = txs.filter(inPeriod);
+    let pIn = 0, pOut = 0;
+    scope.forEach((t) => {
+      if (t.type === "income") pIn += Number(t.amount) || 0;
+      else pOut += Number(t.amount) || 0;
+    });
+    const bal = pIn - pOut;
+    const pLbl = financePeriod === "day" ? "今日结余" : financePeriod === "week" ? "本周结余" : "本月结余";
+    const fmtSigned = (v) => (v > 0 ? `+¥${v.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}` : v < 0 ? `-¥${Math.abs(v).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}` : "¥0");
+
+    const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setEl("finance-hero-lbl", pLbl);
+    setEl("asset-hero-net", fmtSigned(bal));
+    const hd = document.getElementById("asset-hero-delta");
+    if (hd) {
+      hd.className = bal > 0 ? "delta-chip up" : bal < 0 ? "delta-chip down" : "delta-chip neutral";
+      hd.textContent = `${scope.length} 笔`;
+    }
+    setEl("month-income", `¥${pIn.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}`);
+    setEl("month-expense", `¥${pOut.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}`);
+
+    // 轻量分类占比条（仅支出）
+    const catEl = document.getElementById("finance-cat-breakdown");
+    if (catEl) {
+      const byCat = {};
+      scope.filter((t) => t.type === "expense").forEach((t) => {
+        byCat[t.category || "其他"] = (byCat[t.category || "其他"] || 0) + (Number(t.amount) || 0);
+      });
+      const rows = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 4);
+      catEl.innerHTML = rows.length
+        ? rows.map(([cat, v]) => `<div class="cat-row"><span>${esc(cat)}</span><div class="cat-track"><div class="cat-fill" style="width:${Math.round((v / Math.max(1, pOut)) * 100)}%"></div></div><span class="cat-val">¥${v.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}</span></div>`).join("")
+        : "";
     }
 
-    const al = document.getElementById("asset-list");
-    if (al) al.innerHTML = regularAssets.length
-      ? regularAssets.map((a) => {
-          const actBtn = a.category === "lend" ? `<button type="button" class="debt-settle-btn" data-settle-debt="${esc(a.id)}">已收回</button>` : "";
-          return `<div class="asset-item" data-id="${esc(a.id)}"><span class="asset-sq ${a.category}"></span><div><div class="asset-title">${esc(CAT_LABEL[a.category] || a.name)}</div></div><div style="display:flex;align-items:center;gap:8px;"><span class="asset-val">${fmtG(a.amount)}</span>${actBtn}</div></div>`;
-        }).join("")
-      : ``;
-
-    const dh = document.getElementById("debt-section-head");
-    const dl = document.getElementById("debt-list");
-    if (dh) dh.hidden = debtAssets.length === 0;
-    if (dl) dl.innerHTML = debtAssets.length
-      ? debtAssets.map((a) => `<div class="asset-item" data-id="${esc(a.id)}"><span class="asset-sq debt"></span><div><div class="asset-title">${esc(CAT_LABEL[a.category] || "负债")}</div></div><div style="display:flex;align-items:center;gap:8px;"><span class="asset-val debt">-${fmtG(a.amount)}</span><button type="button" class="debt-settle-btn" data-settle-debt="${esc(a.id)}">已结清</button></div></div>`).join("")
-      : ``;
-
+    // 按天分组流水明细
     const tl = document.getElementById("tx-list");
-    if (tl) tl.innerHTML = txs.length
-      ? txs.slice(0, 30).map((t) => {
-          const acctTxt = t.account ? ` · ${CAT_LABEL[t.account] || t.account}` : "";
-          return `<div class="tx-item" data-tx-id="${esc(t.id)}"><div class="tx-item-main"><span class="tx-item-title">${esc(t.category || "收支")}</span><span class="tx-item-meta">${esc(t.timestamp || t.date || "")}${esc(acctTxt)}</span></div><div style="display:flex;align-items:center;gap:6px;"><span class="tx-item-val ${t.type}">${t.type === "income" ? "+¥" : "-¥"}${Number(t.amount || 0).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}</span><button type="button" class="mini-del-btn" data-tx-del="${esc(t.id)}" aria-label="删除">×</button></div></div>`;
-        }).join("")
-      : `<div class="empty-tip">还没有流水，在上面输金额点「记下」就能秒记。</div>`;
+    if (!tl) return;
+    if (!txs.length) {
+      tl.innerHTML = "";
+      return;
+    }
+    const groups = new Map();
+    txs.slice(0, 60).forEach((t) => {
+      const key = t.date || todayStr;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(t);
+    });
+    tl.innerHTML = Array.from(groups.entries()).map(([dateKey, items]) => {
+      const dLabel = dateKey === todayStr ? "今天" : dateKey === yesterdayStr ? "昨天" : D.formatShort(dateKey);
+      const dayOut = items.filter((t) => t.type === "expense").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const dayIn = items.filter((t) => t.type === "income").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const sumTxt = [dayOut > 0 ? `-¥${dayOut.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}` : "", dayIn > 0 ? `+¥${dayIn.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}` : ""].filter(Boolean).join(" · ");
+      const rowsHtml = items.map((t) => {
+        const subParts = [];
+        if (t.note) subParts.push(t.note);
+        if (t.timestamp) subParts.push((t.timestamp.split(" ")[1] || "").slice(0, 5));
+        return `<div class="tx-item" data-tx-id="${esc(t.id)}"><div class="tx-item-main"><span class="tx-item-title">${esc(t.category || "收支")}</span><span class="tx-item-meta">${esc(subParts.filter(Boolean).join(" · "))}</span></div><div style="display:flex;align-items:center;gap:6px;"><span class="tx-item-val ${t.type}">${t.type === "income" ? "+¥" : "-¥"}${Number(t.amount || 0).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}</span><button type="button" class="mini-del-btn" data-tx-del="${esc(t.id)}" aria-label="删除">×</button></div></div>`;
+      }).join("");
+      return `<div class="tx-day-group"><div class="tx-day-head"><span>${esc(dLabel)}</span><span>${esc(sumTxt)}</span></div>${rowsHtml}</div>`;
+    }).join("");
   }
 
   function renderDiary() {
@@ -1323,9 +1394,219 @@
     }
   }
 
+  /* ---------- 实时天气氛围与温馨微提醒（右上角默认「天气」，点开才按需定位） ---------- */
+  function renderWeatherUI() {
+    const Wx = window.OptivibeWeather;
+    if (!Wx) return;
+    const st = Wx.loadStore();
+    const isNight = (document.documentElement.dataset.theme || "clay") === "clay-night";
+    const activeMood = Wx.getActiveMood(st);
+    const tip = Wx.getWarmTip(st, isNight);
+
+    const chipIco = document.getElementById("weather-chip-ico");
+    const chipTxt = document.getElementById("weather-chip-txt");
+    if (st.data) {
+      const m = Wx.codeToMood(st.data.curCode);
+      if (chipIco) chipIco.innerHTML = Wx.iconSvg(m.kind, 14);
+      if (chipTxt) chipTxt.textContent = `${m.label} ${st.data.temp}°`;
+    } else {
+      if (chipIco) chipIco.innerHTML = Wx.iconSvg("sun", 14);
+      if (chipTxt) chipTxt.textContent = "天气";
+    }
+
+    const tipEl = document.getElementById("camp-weather-tip");
+    const icoEl = document.getElementById("camp-wx-ico");
+    const txtEl = document.getElementById("camp-wx-text");
+    if (tipEl) {
+      tipEl.hidden = !tip;
+      if (icoEl) icoEl.innerHTML = activeMood ? Wx.iconSvg(activeMood.kind, 15) : "";
+      if (txtEl) txtEl.textContent = tip;
+    }
+    Wx.renderSceneCanvas(document.getElementById("camp-bg"), activeMood, isNight, st.data ? (st.data.wind || 0) : 0);
+
+    const sleepCycle = document.getElementById("sleep-cycle-tip");
+    if (sleepCycle && activeMood && activeMood.kind === "rain" && isNight && !state.sleepStartAt) {
+      sleepCycle.textContent = "窗外有雨，祝你睡得踏实";
+    }
+  }
+
+  function renderWeatherModal() {
+    const Wx = window.OptivibeWeather;
+    if (!Wx) return;
+    const st = Wx.loadStore();
+    const isNight = (document.documentElement.dataset.theme || "clay") === "clay-night";
+    const sub = document.getElementById("wx-city-sub");
+    if (sub) sub.textContent = st.cityName || (st.lat !== null ? "已获取位置" : "点下方按钮获取当地天气");
+
+    const grid = document.getElementById("wx-summary-grid");
+    const metricsRow = document.getElementById("wx-metrics-row");
+    const hourlyWrap = document.getElementById("wx-hourly-wrap");
+
+    if (st.data) {
+      const d = st.data;
+      const curM = Wx.codeToMood(d.curCode);
+      const tmrM = Wx.codeToMood(d.tmrCode);
+      if (grid) {
+        grid.innerHTML = `
+          <div class="wx-card">
+            <small>今天 · ${esc(curM.label)}</small>
+            ${Wx.iconSvg(curM.kind, 24)}
+            <strong>${d.temp}°</strong>
+            <span>${d.todayMin}° / ${d.todayMax}°</span>
+          </div>
+          <div class="wx-card">
+            <small>明天 · ${esc(tmrM.label)}</small>
+            ${Wx.iconSvg(tmrM.kind, 24)}
+            <strong>${d.tmrMin}° / ${d.tmrMax}°</strong>
+            <span>降水概率 ${d.tmrRainProb || 0}%</span>
+          </div>`;
+      }
+      if (metricsRow) {
+        metricsRow.hidden = false;
+        metricsRow.innerHTML = `
+          <div class="wx-metric-item"><small>体感</small><strong>${d.feelsLike}°</strong></div>
+          <div class="wx-metric-item"><small>湿度</small><strong>${d.humidity}%</strong></div>
+          <div class="wx-metric-item"><small>风速</small><strong>${d.wind}km/h</strong></div>
+          <div class="wx-metric-item"><small>日落</small><strong>${esc(d.sunset || "--:--")}</strong></div>`;
+      }
+      if (hourlyWrap && Array.isArray(d.hourly) && d.hourly.length) {
+        const temps = d.hourly.map((h) => h.temp);
+        const minT = Math.min(...temps);
+        const span = Math.max(1, Math.max(...temps) - minT);
+        hourlyWrap.hidden = false;
+        hourlyWrap.innerHTML = d.hourly.map((h) => {
+          const hm = Wx.codeToMood(h.code);
+          const bh = Math.round(10 + ((h.temp - minT) / span) * 24);
+          const pTxt = (h.rainProb >= 20 || hm.kind === "rain" || hm.kind === "snow") ? `${h.rainProb}%` : "";
+          return `<div class="wx-hr-col"><span class="wx-hr-temp">${h.temp}°</span><div class="wx-hr-bar-box"><div class="wx-hr-bar" style="height:${bh}px;"></div></div>${Wx.iconSvg(hm.kind, 15)}<span class="wx-hr-prob">${pTxt}</span><span class="wx-hr-lbl">${esc(h.hour)}</span></div>`;
+        }).join("");
+      }
+    } else {
+      if (grid) grid.innerHTML = `<div class="wx-card" style="grid-column:1 / -1;"><small>开启当地天气</small><span>点击下方「更新位置」，获取实时气温、湿度与预报</span></div>`;
+      if (metricsRow) metricsRow.hidden = true;
+      if (hourlyWrap) hourlyWrap.hidden = true;
+    }
+
+    const tipBox = document.getElementById("wx-tip-box");
+    const tip = Wx.getWarmTip(st, isNight);
+    if (tipBox) {
+      tipBox.textContent = tip;
+      tipBox.hidden = !tip;
+    }
+    document.querySelectorAll("#wx-enable-seg [data-wx-on]").forEach((b) => {
+      b.classList.toggle("active", (b.dataset.wxOn === "1") === st.enabled);
+    });
+  }
+
+  function requestGeoAndRefresh(userTriggered = false) {
+    const Wx = window.OptivibeWeather;
+    if (!Wx || !navigator.geolocation) {
+      if (userTriggered) showToast("当前设备不支持定位");
+      return;
+    }
+    if (userTriggered) showToast("正在获取所在位置…");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const cur = Wx.loadStore();
+        cur.lat = pos.coords.latitude;
+        cur.lon = pos.coords.longitude;
+        cur.enabled = true;
+        Wx.saveStore(cur);
+        const [fresh, name] = await Promise.all([
+          Wx.fetchWeather(cur.lat, cur.lon),
+          Wx.reverseCity(cur.lat, cur.lon),
+        ]);
+        if (fresh) { cur.data = fresh; cur.updatedAt = Date.now(); }
+        if (name) cur.cityName = name;
+        Wx.saveStore(cur);
+        renderWeatherUI();
+        if (!document.getElementById("modal-weather")?.hidden) renderWeatherModal();
+        if (userTriggered) { playChime("done"); showToast(name ? `已定位：${name}` : "已更新当地天气"); }
+      },
+      () => {
+        if (userTriggered) showToast("未允许位置权限，可随时重试");
+      },
+      { enableHighAccuracy: false, timeout: 9000 }
+    );
+  }
+
+  async function refreshWeather(force = false) {
+    const Wx = window.OptivibeWeather;
+    if (!Wx) return;
+    const st = Wx.loadStore();
+    if (!st.enabled || st.lat === null || st.lon === null) {
+      renderWeatherUI();
+      return;
+    }
+    const needWeather = force || !st.data || !Array.isArray(st.data.hourly) || st.data.hourly.length < 10 || Date.now() - st.updatedAt >= Wx.CACHE_TTL;
+    const needCity = force || !st.cityName;
+    if (!needWeather && !needCity) {
+      renderWeatherUI();
+      return;
+    }
+    const [fresh, city] = await Promise.all([
+      needWeather ? Wx.fetchWeather(st.lat, st.lon) : Promise.resolve(null),
+      needCity ? Wx.reverseCity(st.lat, st.lon) : Promise.resolve(""),
+    ]);
+    if (fresh) { st.data = fresh; st.updatedAt = Date.now(); }
+    if (city) st.cityName = city;
+    Wx.saveStore(st);
+    if (fresh && (state.themeMode || "auto") === "auto") applyTheme(false);
+    renderWeatherUI();
+    if (!document.getElementById("modal-weather")?.hidden) renderWeatherModal();
+  }
+
+  const DEFAULT_HOME_LAYOUT = [
+    { id: "tile-assets", label: "钱袋",     hidden: false, wide: false },
+    { id: "tile-diary",  label: "碎碎念",   hidden: false, wide: false },
+    { id: "tile-quests", label: "今日待办", hidden: false, wide: false },
+    { id: "tile-sleep",  label: "睡眠",     hidden: false, wide: false },
+  ];
+  function getHomeLayout() {
+    if (Array.isArray(state.homeLayout) && state.homeLayout.length === 4) return state.homeLayout;
+    return DEFAULT_HOME_LAYOUT.map((x) => ({ ...x }));
+  }
+  function applyHomeLayout() {
+    const layout = getHomeLayout();
+    layout.forEach((item, idx) => {
+      const el = document.getElementById(item.id);
+      if (!el) return;
+      el.style.order = String(idx);
+      el.hidden = Boolean(item.hidden);
+      el.classList.toggle("is-wide", Boolean(item.wide));
+    });
+  }
+  function renderLayoutEditor() {
+    const box = document.getElementById("layout-editor-list");
+    if (!box) return;
+    const layout = getHomeLayout();
+    box.innerHTML = layout.map((it, idx) => `
+      <div class="layout-row" data-lidx="${idx}">
+        <span class="layout-name">${esc(it.label)}</span>
+        <div class="layout-ctrls">
+          <button type="button" class="layout-btn" data-lact="up" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button type="button" class="layout-btn" data-lact="down" ${idx === layout.length - 1 ? "disabled" : ""}>↓</button>
+          <button type="button" class="layout-btn ${it.wide ? "active" : ""}" data-lact="wide">宽</button>
+          <button type="button" class="layout-btn ${!it.hidden ? "active" : ""}" data-lact="vis">${it.hidden ? "隐藏" : "显示"}</button>
+        </div>
+      </div>`).join("");
+  }
+
+  let pfLook = null;
+  function renderWardrobeUI() {
+    const prev = document.getElementById("pf-wardrobe-preview");
+    if (prev && P.customAvatar) prev.innerHTML = P.customAvatar(52, state.mood || "smile", pfLook);
+    document.querySelectorAll("[data-wpart]").forEach((b) => {
+      const part = b.dataset.wpart;
+      b.classList.toggle("active", Boolean(pfLook && pfLook[part] === b.dataset.wval));
+    });
+  }
+
   function renderAll() {
     applyTheme();
     renderTopAndHome();
+    applyHomeLayout();
+    renderWeatherUI();
     renderRadarList();
     renderQuestList();
     renderAssets();
@@ -1653,7 +1934,9 @@
   function openProfileModal() {
     const f = document.getElementById("form-profile");
     pfAvatarId = Number(state.profile.avatarId) || 0;
+    pfLook = { ...(P.AVATAR_PRESETS ? P.AVATAR_PRESETS[pfAvatarId] : {}), ...(state.profile.look || {}) };
     renderAvatarChoices("pf-avatar-picker", pfAvatarId, 44);
+    renderWardrobeUI();
     f.name.value = state.profile.name || "";
     setDobValue("pf", state.profile.birthday || "");
     f.height.value = state.profile.height || "";
@@ -1950,8 +2233,55 @@
       const btn = e.target.closest(".av-choice");
       if (!btn) return;
       pfAvatarId = Number(btn.dataset.char);
+      pfLook = { ...(P.AVATAR_PRESETS ? P.AVATAR_PRESETS[pfAvatarId] : {}) };
       renderAvatarChoices("pf-avatar-picker", pfAvatarId, 52);
+      renderWardrobeUI();
       playChime("avatar");
+    });
+    document.querySelectorAll("[data-wpart]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!pfLook) pfLook = { ...(P.AVATAR_PRESETS ? P.AVATAR_PRESETS[pfAvatarId] : {}) };
+        pfLook[btn.dataset.wpart] = btn.dataset.wval;
+        renderWardrobeUI();
+        playChime("tap");
+      });
+    });
+    document.getElementById("action-layout")?.addEventListener("click", () => {
+      renderLayoutEditor();
+      openModal("modal-layout");
+      playChime("open");
+    });
+    document.getElementById("layout-editor-list")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-lact]");
+      const row = e.target.closest(".layout-row");
+      if (!btn || !row) return;
+      const idx = Number(row.dataset.lidx);
+      const layout = getHomeLayout();
+      const act = btn.dataset.lact;
+      if (act === "up" && idx > 0) {
+        [layout[idx - 1], layout[idx]] = [layout[idx], layout[idx - 1]];
+      } else if (act === "down" && idx < layout.length - 1) {
+        [layout[idx + 1], layout[idx]] = [layout[idx], layout[idx + 1]];
+      } else if (act === "wide") {
+        layout[idx].wide = !layout[idx].wide;
+      } else if (act === "vis") {
+        const visibleCount = layout.filter((x) => !x.hidden).length;
+        if (!layout[idx].hidden && visibleCount <= 1) { showToast("至少保留一张卡片"); return; }
+        layout[idx].hidden = !layout[idx].hidden;
+      }
+      state.homeLayout = layout;
+      saveState();
+      applyHomeLayout();
+      renderLayoutEditor();
+      playChime("tap");
+    });
+    document.getElementById("btn-layout-reset")?.addEventListener("click", () => {
+      state.homeLayout = DEFAULT_HOME_LAYOUT.map((x) => ({ ...x }));
+      saveState();
+      applyHomeLayout();
+      renderLayoutEditor();
+      playChime("save");
+      showToast("已还原默认布局");
     });
 
     // 年月日三联下拉联动
@@ -2061,7 +2391,42 @@
     });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) stopBgm(true);
-      else if (inDashboard) startBgm();
+      else {
+        if (inDashboard) startBgm();
+        refreshWeather(false);
+      }
+    });
+
+    // 实时天气按钮与弹层交互
+    document.getElementById("camp-weather-tip")?.addEventListener("click", () => {
+      renderWeatherModal();
+      openModal("modal-weather");
+      refreshWeather(false);
+      playChime("open");
+    });
+    document.getElementById("btn-weather-chip")?.addEventListener("click", () => {
+      renderWeatherModal();
+      openModal("modal-weather");
+      refreshWeather(false);
+      playChime("open");
+    });
+    document.getElementById("btn-wx-refresh")?.addEventListener("click", async () => {
+      await refreshWeather(true);
+      playChime("save");
+      showToast("天气已刷新");
+    });
+    document.getElementById("wx-enable-seg")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-wx-on]");
+      if (!b || !window.OptivibeWeather) return;
+      const st = window.OptivibeWeather.loadStore();
+      st.enabled = b.dataset.wxOn === "1";
+      window.OptivibeWeather.saveStore(st);
+      renderWeatherUI();
+      renderWeatherModal();
+      playChime(st.enabled ? "toggleOn" : "toggleOff");
+    });
+    document.getElementById("btn-wx-locate")?.addEventListener("click", () => {
+      requestGeoAndRefresh(true);
     });
 
     // 导航
@@ -2219,15 +2584,22 @@
       state.assets.push({ id: uid("a"), name: CAT_LABEL[cat] || "账户", category: cat, amount: amt });
       saveState(); renderAll(); playChime("save"); showToast("已记录初始余额");
     });
+    document.getElementById("todo-quick-remind")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-qrem]");
+      if (!b) return;
+      quickTodoRemind = Number(b.dataset.qrem) || 0;
+      document.querySelectorAll("#todo-quick-remind .chip").forEach((x) => x.classList.toggle("active", x === b));
+      playChime("tap");
+    });
     const tqi = document.getElementById("todo-quick-input");
     const addQuickTodo = () => {
       const title = (tqi?.value || "").trim();
       if (!title) return;
       state.quests.unshift({
-        id: uid("q"), title, dueDate: selectedTodoDate, done: false, tag: "",
+        id: uid("q"), title, dueDate: selectedTodoDate, remindDays: quickTodoRemind, done: false, tag: "",
       });
       if (tqi) tqi.value = "";
-      saveState(); renderAll(); playChime("save"); showToast("已加入待办");
+      saveState(); renderAll(); playChime("save"); showToast(quickTodoRemind > 0 ? `已加入待办（提前${quickTodoRemind}天提醒）` : "已加入待办");
     };
     document.getElementById("btn-todo-quick-add")?.addEventListener("click", addQuickTodo);
     tqi?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addQuickTodo(); } });
@@ -2245,7 +2617,7 @@
       if (!b) return;
       financePeriod = b.dataset.period;
       document.querySelectorAll("#finance-period-seg button").forEach((x) => x.classList.toggle("active", x === b));
-      renderFinanceOverview();
+      renderAssets();
       playChime("tap");
     });
     document.getElementById("btn-add-quest")?.addEventListener("click", () => openQuestModal(null));
@@ -2256,8 +2628,13 @@
       const q = state.quests.find((x) => x.id === row.dataset.id);
       if (!q) return;
       if (e.target.closest("[data-action='del']")) {
-        state.quests = state.quests.filter((x) => x.id !== q.id);
-        saveState(); renderAll(); playChime("delete"); showToast("已删除");
+        askConfirm("删除这条待办？", "删除后无法恢复", "确认删除", () => {
+          state.quests = state.quests.filter((x) => x.id !== q.id);
+          saveState(); renderAll(); playChime("delete"); showToast("已删除");
+        });
+      } else if (e.target.closest("[data-action='move-today']")) {
+        q.dueDate = D.todayStr();
+        saveState(); renderAll(); playChime("save"); showToast("已移到今天");
       } else if (e.target.closest("[data-action='toggle']")) {
         q.done = !q.done;
         q.progress = q.done ? 100 : 0;
@@ -2287,8 +2664,8 @@
       if (!b) return;
       txType = b.dataset.txType;
       document.querySelectorAll("#tx-type-seg button").forEach((x) => x.classList.toggle("active", x === b));
-      const lbl = document.getElementById("tx-acct-lbl");
-      if (lbl) lbl.textContent = txType === "income" ? "入账账户" : "扣款账户";
+      renderTxCategoryChips();
+      playChime("tap");
     });
     document.getElementById("tx-cat-chips")?.addEventListener("click", (e) => {
       const b = e.target.closest("[data-cat]");
@@ -2297,28 +2674,28 @@
       document.querySelectorAll("#tx-cat-chips .chip").forEach((x) => x.classList.toggle("active", x === b));
     });
     const txAmt = document.getElementById("tx-amount");
+    const txNote = document.getElementById("tx-note");
     const saveQuickTx = () => {
       const amt = Number(txAmt?.value);
       if (!(amt > 0)) return showToast("先输一下金额吧");
-      const acct = document.getElementById("tx-account-select")?.value || "cash";
+      const note = (txNote?.value || "").trim();
       const ts = D.nowTimestamp();
       state.transactions = state.transactions || [];
-      state.transactions.unshift({ id: uid("tx"), type: txType, category: txCat, account: acct, amount: amt, date: ts.split(" ")[0], timestamp: ts });
-      applyTxToAssets(txType, acct, amt, false);
+      state.transactions.unshift({ id: uid("tx"), type: txType, category: txCat, note, amount: amt, date: ts.split(" ")[0], timestamp: ts });
       if (txAmt) txAmt.value = "";
+      if (txNote) txNote.value = "";
       saveState(); renderAll(); playChime("save"); showToast(`已记${txType === "income" ? "收入" : "支出"} ¥${amt}`);
     };
     document.getElementById("btn-tx-save")?.addEventListener("click", saveQuickTx);
     txAmt?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveQuickTx(); } });
+    txNote?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveQuickTx(); } });
     document.getElementById("tx-list")?.addEventListener("click", (e) => {
       const del = e.target.closest("[data-tx-del]");
       if (!del) return;
       const txId = del.dataset.txDel;
-      const item = (state.transactions || []).find((x) => x.id === txId);
-      askConfirm("删除这笔收支？", "删除后会同步回滚对应账户余额", "确认删除", () => {
-        if (item && item.account) applyTxToAssets(item.type, item.account, Number(item.amount) || 0, true);
+      askConfirm("删除这笔记录？", "删除后将重新统计收支", "确认删除", () => {
         state.transactions = (state.transactions || []).filter((x) => x.id !== txId);
-        saveState(); renderAll(); playChime("delete"); showToast("已删除并回滚余额");
+        saveState(); renderAll(); playChime("delete"); showToast("已删除");
       });
     });
     document.getElementById("btn-add-asset")?.addEventListener("click", () => openAssetModal(null));
@@ -2703,6 +3080,7 @@
         ...state.profile,
         name: f.name.value.trim(),
         avatarId: pfAvatarId,
+        look: pfLook ? { ...pfLook } : undefined,
         birthday: dob,
         height: Number(f.height.value),
         weight: Number(f.weight.value),
@@ -2770,6 +3148,7 @@
   initClaySelects();
   bindEvents();
   renderAll();
+  refreshWeather(false);
   startLiveClocks();
   // 每 60 秒自动检查昼夜时间切换
   setInterval(() => {

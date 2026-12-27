@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="assets/optivibe-icon-192.png" />
   <link rel="icon" type="image/png" href="assets/optivibe-mark.png" />
   <title>OPTIVIBE</title>
-  <link rel="stylesheet" href="styles.css?v=20261227c" />
+  <link rel="stylesheet" href="styles.css?v=20261227d" />
 </head>
 <body>
   <div class="studio-backdrop-badge" aria-hidden="true">
@@ -35,6 +35,10 @@
         </button>
 
         <div class="topbar-actions">
+          <button type="button" class="top-weather-chip" id="btn-weather-chip" title="天气与提醒" aria-label="天气与提醒">
+            <span id="weather-chip-ico"></span>
+            <span id="weather-chip-txt">--</span>
+          </button>
           <button type="button" class="top-icon-btn" id="btn-sound" title="开关音效" aria-label="开关音效">♪</button>
           <button type="button" class="top-icon-btn" id="btn-theme" title="切换主题" aria-label="切换主题">
             <span id="theme-ico">☾</span>
@@ -68,22 +72,26 @@
             <div class="mood-strip">
               <span class="mood-lbl">此刻心情</span>
               <div class="mood-row" id="mood-btns">
-                <button type="button" class="mood-btn" data-mood="smile" aria-label="元气满满"></button>
-                <button type="button" class="mood-btn" data-mood="calm" aria-label="平静舒服"></button>
-                <button type="button" class="mood-btn" data-mood="tired" aria-label="有点累了"></button>
-                <button type="button" class="mood-btn" data-mood="lazy" aria-label="想摸会儿鱼"></button>
+                <button type="button" class="mood-btn" data-mood="smile" aria-label="状态不错"></button>
+                <button type="button" class="mood-btn" data-mood="calm" aria-label="挺安稳的"></button>
+                <button type="button" class="mood-btn" data-mood="tired" aria-label="有些乏了"></button>
+                <button type="button" class="mood-btn" data-mood="lazy" aria-label="放空一会儿"></button>
               </div>
             </div>
+            <button type="button" class="camp-wx-strip" id="camp-weather-tip" hidden>
+              <span class="camp-wx-strip-ico" id="camp-wx-ico"></span>
+              <span class="camp-wx-strip-lbl" id="camp-wx-text"></span>
+            </button>
           </div>
 
           <div class="hud-grid">
             <button type="button" class="px-card hud-tile" id="tile-assets">
               <div class="tile-head">
-                <span class="tile-lbl"><span class="ico-sm" data-ico="coin"></span>净资产</span>
-                <span class="delta-chip neutral" id="asset-delta-pill">空</span>
+                <span class="tile-lbl"><span class="ico-sm" data-ico="coin"></span>钱袋</span>
+                <span class="delta-chip neutral" id="asset-delta-pill">本月</span>
               </div>
-              <div class="tile-val gold-txt" id="asset-net-value">--</div>
-              <div class="tile-foot line-clamp-1" id="asset-summary-foot">总资产 ¥0 · 待还 ¥0</div>
+              <div class="tile-val gold-txt" id="asset-net-value">¥0</div>
+              <div class="tile-foot line-clamp-1" id="asset-summary-foot">今日 ¥0 · 本周 ¥0</div>
             </button>
 
             <button type="button" class="px-card hud-tile" id="tile-diary">
@@ -144,64 +152,39 @@
               <input type="text" id="todo-quick-input" placeholder="给选中的这天加一件待办..." />
               <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-todo-quick-add">添加</button>
             </div>
+            <div class="chip-row" id="todo-quick-remind" style="margin-top:8px;">
+              <button type="button" class="chip active" data-qrem="0">当天</button>
+              <button type="button" class="chip" data-qrem="1">提前 1 天</button>
+              <button type="button" class="chip" data-qrem="3">提前 3 天</button>
+            </div>
           </div>
           <div class="quest-list" id="quest-list"></div>
         </section>
 
-        <!-- TAB 3: 钱袋（资产 vs 负债 清晰两栏 + 一屏盘点） -->
+        <!-- TAB 3: 钱袋（极简纯收支 · 今日 / 本周 / 本月） -->
         <section class="view" id="view-assets" data-tab="assets" hidden>
           <div class="view-head">
             <div>
               <h1 class="view-title">钱袋</h1>
             </div>
-            <div class="head-btn-group">
-              <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-toggle-finance-chart">总览</button>
-              <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-toggle-snapshot-card">盘点</button>
-              <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-add-asset">+ 添加</button>
-            </div>
-          </div>
-          <div class="px-card snapshot-bal-card" id="snapshot-bal-card" hidden>
-            <div class="tile-head">
-              <span class="tile-lbl">一屏盘点</span>
-              <button type="button" class="mini-del-btn" id="btn-close-snapshot-card" aria-label="收起">×</button>
-            </div>
-            <div class="snap-grid">
-              <label class="snap-row"><span>微信 / 支付宝</span><input type="number" id="snap-cash" step="0.01" min="0" placeholder="¥ 0" /></label>
-              <label class="snap-row"><span>银行卡</span><input type="number" id="snap-other" step="0.01" min="0" placeholder="¥ 0" /></label>
-              <label class="snap-row"><span>存款 / 理财</span><input type="number" id="snap-invest" step="0.01" min="0" placeholder="¥ 0" /></label>
-              <label class="snap-row"><span>借出（应收）</span><input type="number" id="snap-lend" step="0.01" min="0" placeholder="¥ 0" /></label>
-              <label class="snap-row is-debt"><span>负债（待还）</span><input type="number" id="snap-debt" step="0.01" min="0" placeholder="¥ 0" /></label>
-            </div>
-            <button type="button" class="px-btn px-btn-clay full-btn" id="btn-snap-save">保存盘点</button>
-          </div>
-          <div class="px-card asset-hero">
-            <div class="tile-head">
-              <span class="tile-lbl">净资产 (¥)</span>
-              <span class="delta-chip neutral" id="asset-hero-delta">--</span>
-            </div>
-            <div class="asset-hero-val" id="asset-hero-net">--</div>
-            <div class="asset-split-row">
-              <span class="asset-pill gross">资产 <strong id="hero-gross-val">¥0</strong></span>
-              <span class="asset-pill debt">负债 <strong id="hero-debt-val">¥0</strong></span>
-            </div>
-            <div class="asset-hero-sub" id="asset-hero-sub" hidden></div>
-            <div class="px-stack-bar" id="asset-bar"></div>
-            <div class="month-stat-row">
-              <span>本月收入 <strong id="month-income">¥0</strong></span>
-              <span>本月支出 <strong id="month-expense">¥0</strong></span>
+            <div class="px-seg tx-type-seg" id="finance-period-seg">
+              <button type="button" class="active" data-period="day">今日</button>
+              <button type="button" data-period="week">本周</button>
+              <button type="button" data-period="month">本月</button>
             </div>
           </div>
 
-          <div class="px-card finance-overview-card" id="finance-overview-card" hidden>
+          <div class="px-card asset-hero">
             <div class="tile-head">
-              <span class="tile-lbl">收支总览</span>
-              <div class="px-seg tx-type-seg" id="finance-period-seg">
-                <button type="button" class="active" data-period="week">本周</button>
-                <button type="button" data-period="month">本月</button>
-              </div>
+              <span class="tile-lbl" id="finance-hero-lbl">今日结余</span>
+              <span class="delta-chip neutral" id="asset-hero-delta">0 笔</span>
             </div>
-            <div class="finance-bars" id="finance-bars"></div>
-            <div class="cat-breakdown" id="finance-cat-breakdown"></div>
+            <div class="asset-hero-val" id="asset-hero-net">¥0</div>
+            <div class="month-stat-row">
+              <span>支出 <strong id="month-expense" class="exp-num">¥0</strong></span>
+              <span>收入 <strong id="month-income" class="inc-num">¥0</strong></span>
+            </div>
+            <div class="cat-breakdown" id="finance-cat-breakdown" style="margin-top:8px;"></div>
           </div>
 
           <div class="px-card quick-add-card">
@@ -210,32 +193,21 @@
                 <button type="button" class="active" data-tx-type="expense">支出</button>
                 <button type="button" data-tx-type="income">收入</button>
               </div>
-              <input type="number" id="tx-amount" step="0.01" min="0" placeholder="¥ 金额" class="tx-amount-input" />
+              <input type="number" id="tx-amount" inputmode="decimal" step="0.01" min="0" placeholder="¥ 金额" class="tx-amount-input" />
               <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-tx-save">记下</button>
             </div>
             <div class="chip-row tx-cat-row" id="tx-cat-chips">
               <button type="button" class="chip active" data-cat="餐饮">餐饮</button>
               <button type="button" class="chip" data-cat="日用">日用</button>
               <button type="button" class="chip" data-cat="交通">交通</button>
+              <button type="button" class="chip" data-cat="购物">购物</button>
               <button type="button" class="chip" data-cat="娱乐">娱乐</button>
-              <button type="button" class="chip" data-cat="工资">工资</button>
+              <button type="button" class="chip" data-cat="其他">其他</button>
             </div>
-            <div class="tx-acct-row">
-              <span class="tx-acct-lbl" id="tx-acct-lbl">扣款账户</span>
-              <select id="tx-account-select">
-                <option value="cash">微信 / 支付宝</option>
-                <option value="other">银行卡</option>
-                <option value="invest">存款 / 理财</option>
-                <option value="debt">信用卡 / 待还</option>
-              </select>
-            </div>
+            <input type="text" id="tx-note" maxlength="40" placeholder="备注（可选）" class="tx-note-input" autocomplete="off" />
           </div>
 
-          <div class="section-mini-head"><span>资产</span></div>
-          <div class="asset-list" id="asset-list"></div>
-          <div class="section-mini-head" id="debt-section-head" hidden><span>负债</span></div>
-          <div class="asset-list" id="debt-list"></div>
-          <div class="section-mini-head"><span>近期流水</span></div>
+          <div class="section-mini-head"><span>流水明细</span></div>
           <div class="tx-list" id="tx-list"></div>
         </section>
 
@@ -424,7 +396,10 @@
               </div>
             </div>
             <button type="button" class="setting-row" id="action-edit-profile">
-              <span>编辑角色档案与目标</span><span>›</span>
+              <span>编辑角色档案与换装</span><span>›</span>
+            </button>
+            <button type="button" class="setting-row" id="action-layout">
+              <span>首页看板布局</span><span>›</span>
             </button>
             <button type="button" class="setting-row" id="action-view-cover">
               <span>回到封面页</span><span>›</span>
@@ -433,7 +408,7 @@
               <span>备份 / 复制存档码</span><span>›</span>
             </button>
             <button type="button" class="setting-row" id="action-import">
-              <span>恢复 / 导入存档</span><span>›</span>
+              <span>载入存档</span><span>›</span>
             </button>
             <button type="button" class="setting-row danger" id="action-reset">
               <span>清空全部记录，重新开始</span><span>›</span>
@@ -474,7 +449,7 @@
               <span>新用户 · 开始建档</span>
             </button>
             <button type="button" class="px-btn px-btn-cream entry-btn" id="btn-entry-restore">
-              <span>我有存档码 · 找回记录</span>
+              <span>我有存档码 · 载入存档</span>
             </button>
           </div>
         </div>
@@ -485,11 +460,11 @@
           </div>
           <div class="entry-restore-main">
             <div class="entry-title-row">
-              <h2 class="entry-title">找回存档</h2>
+              <h2 class="entry-title">载入存档</h2>
             </div>
             <textarea class="ai-scroll entry-textarea" id="entry-restore-text" rows="7" placeholder="粘贴存档码…"></textarea>
             <div class="entry-restore-actions">
-              <button type="button" class="px-btn px-btn-clay entry-btn" id="btn-entry-do-restore">恢复并进入</button>
+              <button type="button" class="px-btn px-btn-clay entry-btn" id="btn-entry-do-restore">载入并进入</button>
             </div>
           </div>
         </div>
@@ -500,7 +475,7 @@
         <div class="ob-top">
           <button type="button" class="ob-text-btn" id="ob-back" hidden>← 上一步</button>
           <span class="ob-step-tag" id="ob-step-tag">01 / 02</span>
-          <button type="button" class="ob-text-btn ob-restore-link" id="ob-goto-restore">我有存档码</button>
+          <button type="button" class="ob-text-btn ob-restore-link" id="ob-goto-restore">载入存档</button>
         </div>
         <div class="ob-progress"><div class="ob-progress-fill" id="ob-progress-fill"></div></div>
 
@@ -612,6 +587,51 @@
           <button type="button" class="av-choice active" data-char="0" data-label="剑客" aria-label="剑客"></button>
           <button type="button" class="av-choice" data-char="1" data-label="提灯人" aria-label="提灯人"></button>
           <button type="button" class="av-choice" data-char="2" data-label="钓鱼人" aria-label="钓鱼人"></button>
+        </div>
+        <div class="wardrobe-box">
+          <div class="wardrobe-head">
+            <span>自由换装</span>
+            <span id="pf-wardrobe-preview"></span>
+          </div>
+          <div class="wardrobe-row">
+            <span class="wardrobe-lbl">帽子</span>
+            <div class="chip-row" id="w-hat-chips">
+              <button type="button" class="chip" data-wpart="hat" data-wval="none">无</button>
+              <button type="button" class="chip" data-wpart="hat" data-wval="band">额带</button>
+              <button type="button" class="chip" data-wpart="hat" data-wval="travel">旅帽</button>
+              <button type="button" class="chip" data-wpart="hat" data-wval="straw">草帽</button>
+              <button type="button" class="chip" data-wpart="hat" data-wval="beanie">毛线帽</button>
+            </div>
+          </div>
+          <div class="wardrobe-row">
+            <span class="wardrobe-lbl">上衣</span>
+            <div class="chip-row" id="w-top-chips">
+              <button type="button" class="chip" data-wpart="top" data-wval="sage">深青</button>
+              <button type="button" class="chip" data-wpart="top" data-wval="clay">陶土</button>
+              <button type="button" class="chip" data-wpart="top" data-wval="moss">青绿</button>
+              <button type="button" class="chip" data-wpart="top" data-wval="cream">米白</button>
+              <button type="button" class="chip" data-wpart="top" data-wval="slate">暮蓝</button>
+            </div>
+          </div>
+          <div class="wardrobe-row">
+            <span class="wardrobe-lbl">下衣</span>
+            <div class="chip-row" id="w-bot-chips">
+              <button type="button" class="chip" data-wpart="bottom" data-wval="brown">棕靴</button>
+              <button type="button" class="chip" data-wpart="bottom" data-wval="khaki">卡其</button>
+              <button type="button" class="chip" data-wpart="bottom" data-wval="charcoal">深灰</button>
+            </div>
+          </div>
+          <div class="wardrobe-row">
+            <span class="wardrobe-lbl">手持</span>
+            <div class="chip-row" id="w-item-chips">
+              <button type="button" class="chip" data-wpart="item" data-wval="none">无</button>
+              <button type="button" class="chip" data-wpart="item" data-wval="sword">宝剑</button>
+              <button type="button" class="chip" data-wpart="item" data-wval="lantern">露营灯</button>
+              <button type="button" class="chip" data-wpart="item" data-wval="rod">鱼竿</button>
+              <button type="button" class="chip" data-wpart="item" data-wval="cup">热茶</button>
+              <button type="button" class="chip" data-wpart="item" data-wval="book">书本</button>
+            </div>
+          </div>
         </div>
         <label class="field"><span>称呼</span><input type="text" name="name" required maxlength="20" /></label>
         <div class="field">
@@ -806,7 +826,7 @@
       <div class="sheet-body">
         <div class="px-seg full" id="backup-seg">
           <button type="button" class="active" data-backup-tab="export">复制备份</button>
-          <button type="button" data-backup-tab="import">粘贴恢复</button>
+          <button type="button" data-backup-tab="import">载入存档</button>
         </div>
         <div id="backup-pane-export">
           <textarea class="ai-scroll" id="backup-export-text" readonly rows="6"></textarea>
@@ -817,7 +837,7 @@
         <div id="backup-pane-import" hidden>
           <textarea class="ai-scroll" id="backup-import-text" rows="6" placeholder="把复制的存档码粘贴到这里…"></textarea>
           <div class="sheet-foot" style="margin-top:8px;">
-            <button type="button" class="px-btn px-btn-clay full-btn" id="btn-backup-restore">确认恢复存档</button>
+            <button type="button" class="px-btn px-btn-clay full-btn" id="btn-backup-restore">确认载入存档</button>
           </div>
         </div>
       </div>
@@ -832,6 +852,51 @@
       <div class="confirm-actions">
         <button type="button" class="px-btn px-btn-cream confirm-btn" id="btn-confirm-cancel">取消</button>
         <button type="button" class="px-btn px-btn-danger confirm-btn" id="btn-confirm-ok">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：窗外天气（体感 / 湿度 / 风速 / 日出日落 / 12h 温度走势） -->
+  <div class="modal-backdrop" id="modal-weather" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>窗外天气</h3>
+        <button type="button" class="sheet-x" data-close="modal-weather">×</button>
+      </div>
+      <div class="sheet-body">
+        <div class="wx-loc-pill" id="wx-loc-pill">
+          <svg class="px-svg" width="13" height="13" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="1" width="4" height="1" fill="#c27652"/><rect x="3" y="2" width="6" height="4" fill="#c27652"/><rect x="5" y="3" width="2" height="2" fill="#fcf8f2"/><rect x="4" y="6" width="4" height="2" fill="#c27652"/><rect x="5" y="8" width="2" height="2" fill="#c27652"/><rect x="5" y="10" width="2" height="1" fill="#8c4a2e"/></svg>
+          <span id="wx-city-sub">尚未获取位置</span>
+        </div>
+        <div class="wx-summary-grid" id="wx-summary-grid"></div>
+        <div class="wx-metrics-row" id="wx-metrics-row" hidden></div>
+        <div class="wx-hourly-wrap" id="wx-hourly-wrap" hidden></div>
+        <div class="wx-tip-box" id="wx-tip-box" hidden></div>
+        <div class="sheet-foot" style="gap:8px;margin-top:4px;">
+          <button type="button" class="px-btn px-btn-cream" id="btn-wx-locate" style="flex:1;">更新位置</button>
+          <button type="button" class="px-btn px-btn-clay" id="btn-wx-refresh" style="flex:1;">刷新天气</button>
+        </div>
+        <p class="wx-privacy-note">位置仅用于本机查询当地天气</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：首页看板布局自定义 -->
+  <div class="modal-backdrop" id="modal-layout" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>首页看板布局</h3>
+        <button type="button" class="sheet-x" data-close="modal-layout">×</button>
+      </div>
+      <div class="sheet-body">
+        <div class="layout-list" id="layout-editor-list"></div>
+        <div class="sheet-foot" style="gap:8px;margin-top:6px;">
+          <button type="button" class="px-btn px-btn-cream" id="btn-layout-reset">还原默认</button>
+          <div class="spacer"></div>
+          <button type="button" class="px-btn px-btn-clay" data-close="modal-layout">完成</button>
+        </div>
       </div>
     </div>
   </div>
@@ -860,10 +925,11 @@
     </div>
   </div>
 
-  <script src="pixel-art.js"></script>
-  <script src="schema.js"></script>
-  <script src="games.js?v=20261221e"></script>
-  <script src="app.js?v=20261227c"></script>
+  <script src="pixel-art.js?v=20261227d"></script>
+  <script src="schema.js?v=20261227d"></script>
+  <script src="weather.js?v=20261227d"></script>
+  <script src="games.js?v=20261227d"></script>
+  <script src="app.js?v=20261227d"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

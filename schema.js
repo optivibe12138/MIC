@@ -106,10 +106,10 @@ window.LifeOSDate = {
 };
 
 window.MOOD_META = {
-  smile: { label: "元气满满", reply: "今天手感不错，按自己的节奏来吧。" },
-  calm: { label: "平静舒服", reply: "稳稳当当的一刻，很适合记录下来。" },
-  tired: { label: "有点累了", reply: "辛苦啦，今天就先照顾好自己。" },
-  lazy: { label: "想摸会儿鱼", reply: "偶尔回回血也很棒，明天再继续。" },
+  smile: { label: "状态不错", reply: "风清气朗，今天适合去做点喜欢的事。" },
+  calm: { label: "挺安稳的", reply: "慢一点也没关系，此刻刚刚好。" },
+  tired: { label: "有些乏了", reply: "歇一会儿吧，热茶和好眠都留给你。" },
+  lazy: { label: "放空一会儿", reply: "发会儿呆也挺好，日子不用总是赶路。" },
 };
 
 window.MODULE_PRESETS = {
