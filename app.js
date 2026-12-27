@@ -750,7 +750,9 @@
     document.documentElement.setAttribute("data-theme", t);
     document.getElementById("theme-ico").textContent = t === "clay-night" ? "☀" : "☾";
     const mt = document.querySelector('meta[name="theme-color"]');
-    if (mt) mt.setAttribute("content", t === "clay-night" ? "#241c18" : "#f5efe5");
+    if (mt) mt.setAttribute("content", t === "clay-night" ? "#2d221d" : "#f7f0e4");
+    const ms = document.querySelector('meta[name="color-scheme"]');
+    if (ms) ms.setAttribute("content", t === "clay-night" ? "dark" : "light");
     document.getElementById("camp-bg").innerHTML = P.campScene(t);
     document.getElementById("btn-sound").classList.toggle("muted", !state.sound);
     document.querySelectorAll("#volume-seg button").forEach((b) => {

@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f5efe5",
-  "theme_color": "#f5efe5",
+  "background_color": "#f7f0e4",
+  "theme_color": "#f7f0e4",
   "icons": [
     {
       "src": "assets/optivibe-icon-192.png",

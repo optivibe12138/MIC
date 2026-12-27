@@ -6,6 +6,7 @@
 
 :root,
 [data-theme="clay"] {
+  color-scheme: light;
   --desk-bg: #ebe2d3;
   --bg: #f5efe5;
   --bg-dot: rgba(125, 64, 38, 0.06);
@@ -46,6 +47,7 @@
 }
 
 [data-theme="clay-night"] {
+  color-scheme: dark;
   --desk-bg: #181210;
   --bg: #241c18;
   --bg-dot: rgba(216, 145, 109, 0.05);
