@@ -9,7 +9,56 @@ window.OptivibeWeather = (function () {
   const CACHE_KEY = "optivibe_weather_v4";
   const PREV_KEY = "optivibe_weather_v3";
   const CACHE_TTL = 30 * 60 * 1000;
-  const QQ_MAP_KEY = "L7VBZ-QOSEZ-6S3XG-ZHRD3-BJJYT-NBFLI";
+  const AMAP_KEY = "df869f535d1f1d638dc465612a02429e";
+  const AMAP_SEC = "6ecbf8e7dd14b7c96396d641cd313ece";
+  let amapLoaderPromise = null;
+
+  /* 轻量 WGS-84 -> GCJ-02 纠偏（仅对中国大陆范围生效，零额外网络请求） */
+  function wgs84ToGcj02(lat, lon) {
+    if (lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lon, lat];
+    const a = 6378245.0, ee = 0.00669342162296594323;
+    const tLat = (x, y) => {
+      let r = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+      r += (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2 / 3;
+      r += (20 * Math.sin(y * Math.PI) + 40 * Math.sin(y / 3 * Math.PI)) * 2 / 3;
+      r += (160 * Math.sin(y / 12 * Math.PI) + 320 * Math.sin(y * Math.PI / 30)) * 2 / 3;
+      return r;
+    };
+    const tLon = (x, y) => {
+      let r = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+      r += (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2 / 3;
+      r += (20 * Math.sin(x * Math.PI) + 40 * Math.sin(x / 3 * Math.PI)) * 2 / 3;
+      r += (150 * Math.sin(x / 12 * Math.PI) + 300 * Math.sin(x / 30 * Math.PI)) * 2 / 3;
+      return r;
+    };
+    let dLat = tLat(lon - 105, lat - 35);
+    let dLon = tLon(lon - 105, lat - 35);
+    const radLat = lat / 180 * Math.PI;
+    let magic = Math.sin(radLat);
+    magic = 1 - ee * magic * magic;
+    const sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat * 180) / ((a * (1 - ee)) / (magic * sqrtMagic) * Math.PI);
+    dLon = (dLon * 180) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
+    return [lon + dLon, lat + dLat];
+  }
+
+  function loadAmapSdk() {
+    if (window.AMap && window.AMap.Geocoder) return Promise.resolve(window.AMap);
+    if (amapLoaderPromise) return amapLoaderPromise;
+    amapLoaderPromise = new Promise((resolve) => {
+      let settled = false;
+      const done = (v) => { if (!settled) { settled = true; clearTimeout(tid); resolve(v); } };
+      const tid = setTimeout(() => done(null), 6500);
+      window._AMapSecurityConfig = { securityJsCode: AMAP_SEC };
+      const s = document.createElement("script");
+      s.src = `https://webapi.amap.com/maps?v=2.0&key=${AMAP_KEY}&plugin=AMap.Geocoder`;
+      s.async = true;
+      s.onload = () => done(window.AMap && window.AMap.Geocoder ? window.AMap : null);
+      s.onerror = () => done(null);
+      document.head.appendChild(s);
+    });
+    return amapLoaderPromise;
+  }
 
   let activeRaf = null;
 
@@ -182,39 +231,36 @@ window.OptivibeWeather = (function () {
       return joinParts(a.City || a.Region, a.District || a.Neighborhood);
     };
 
-    const tryTencentJsonp = () => new Promise((resolve) => {
-      if (!QQ_MAP_KEY) { resolve(""); return; }
-      const cbName = "__ovQqGeo_" + Math.random().toString(36).slice(2, 9);
-      const script = document.createElement("script");
-      let settled = false;
-      const done = (val) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(tid);
-        try { delete window[cbName]; } catch { window[cbName] = undefined; }
-        if (script.parentNode) script.parentNode.removeChild(script);
-        resolve(val || "");
-      };
-      const tid = setTimeout(() => done(""), 5500);
-      window[cbName] = (res) => {
-        if (res && res.status === 0 && res.result) {
-          const ac = res.result.address_component || {};
-          const ref = res.result.address_reference || {};
-          const city = ac.city || ac.province || "";
-          const dist = ac.district || (ref.town && ref.town.title) || "";
-          done(joinParts(city, dist && dist !== city ? dist : ""));
-          return;
+    const tryAmap = async () => {
+      if (!AMAP_KEY || !AMAP_SEC) return "";
+      const AMap = await loadAmapSdk();
+      if (!AMap || !AMap.Geocoder) return "";
+      const [gLon, gLat] = wgs84ToGcj02(lat, lon);
+      return new Promise((resolve) => {
+        let settled = false;
+        const done = (v) => { if (!settled) { settled = true; clearTimeout(tid); resolve(v || ""); } };
+        const tid = setTimeout(() => done(""), 5500);
+        try {
+          const geocoder = new AMap.Geocoder({ radius: 1000, extensions: "base" });
+          geocoder.getAddress([gLon, gLat], (status, result) => {
+            if (status === "complete" && result && result.regeocode && result.regeocode.addressComponent) {
+              const ac = result.regeocode.addressComponent;
+              const city = (typeof ac.city === "string" && ac.city) ? ac.city : (ac.province || "");
+              const dist = ac.district || ac.township || "";
+              done(joinParts(city, dist && dist !== city ? dist : ""));
+              return;
+            }
+            done("");
+          });
+        } catch {
+          done("");
         }
-        done("");
-      };
-      script.onerror = () => done("");
-      script.src = `https://apis.map.qq.com/ws/geocoder/v1/?location=${encodeURIComponent(lat + "," + lon)}&key=${QQ_MAP_KEY}&output=jsonp&callback=${cbName}`;
-      document.head.appendChild(script);
-    });
+      });
+    };
 
-    // 1. 优先走腾讯位置服务 JSONP（国内 4G/5G 直连毫秒级返回中文市/区，无需 VPN）
-    const qqHit = await tryTencentJsonp();
-    if (qqHit && !isCoordText(qqHit)) return qqHit;
+    // 1. 优先走高德 JS API 逆地理编码（国内 4G/5G 直连毫秒级返回精确中文市/区，无需 VPN）
+    const amapHit = await tryAmap();
+    if (amapHit && !isCoordText(amapHit)) return amapHit;
 
     // 2. 海外/兜底：并行请求 4 家免费接口，优先返回中文地名
     const results = await Promise.all([

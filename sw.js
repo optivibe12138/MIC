@@ -1,14 +1,14 @@
 /* OPTIVIBE · PWA Service Worker（联网优先 + 断网秒开兜底） */
-const CACHE_NAME = "optivibe-pwa-v9";
+const CACHE_NAME = "optivibe-pwa-v10";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
-  "./styles.css?v=20261227h",
-  "./pixel-art.js?v=20261227h",
-  "./schema.js?v=20261227h",
-  "./weather.js?v=20261227h",
-  "./games.js?v=20261227h",
-  "./app.js?v=20261227h",
+  "./styles.css?v=20261227i",
+  "./pixel-art.js?v=20261227i",
+  "./schema.js?v=20261227i",
+  "./weather.js?v=20261227i",
+  "./games.js?v=20261227i",
+  "./app.js?v=20261227i",
   "./manifest.webmanifest",
   "./assets/optivibe-mark.png",
   "./assets/optivibe-icon-192.png",
