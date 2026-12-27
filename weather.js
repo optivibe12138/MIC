@@ -125,43 +125,32 @@ window.OptivibeWeather = (function () {
   }
 
   async function reverseCity(lat, lon) {
-    // 1. OpenStreetMap Nominatim (中文省市+区县)
+    // 1. Photon (Komoot) 首选：实测支持 CORS (*)、响应快、国内直接返回中文省市与街道/区县
     const j1 = await fetchJsonWithTimeout(
-      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=zh-CN&zoom=14`,
-      5500
+      `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=default`,
+      8000
     );
-    if (j1 && j1.address) {
-      const a = j1.address;
+    const f1 = j1 && Array.isArray(j1.features) && j1.features[0] ? j1.features[0].properties : null;
+    if (f1) {
+      const city = f1.city || f1.state || "";
+      const dist = f1.district || f1.county || f1.locality || "";
+      const parts = [city, dist && dist !== city ? dist : ""].filter(Boolean);
+      if (parts.length) return parts.join(" · ");
+      if (f1.name) return f1.name;
+    }
+
+    // 2. OpenStreetMap Nominatim 备用
+    const j2 = await fetchJsonWithTimeout(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=zh-CN&zoom=14`,
+      6000
+    );
+    if (j2 && j2.address) {
+      const a = j2.address;
       const city = a.city || a.state || a.province || a.municipality || "";
       const dist = a.city_district || a.district || a.county || a.suburb || a.town || "";
       const parts = [city, dist && dist !== city ? dist : ""].filter(Boolean);
       if (parts.length) return parts.join(" · ");
-      if (j1.name) return j1.name;
-    }
-
-    // 2. Photon (Komoot) 备用逆地理编码
-    const j2 = await fetchJsonWithTimeout(
-      `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=default`,
-      5000
-    );
-    const f2 = j2 && Array.isArray(j2.features) && j2.features[0] ? j2.features[0].properties : null;
-    if (f2) {
-      const city = f2.city || f2.state || "";
-      const dist = f2.district || f2.county || f2.locality || f2.name || "";
-      const parts = [city, dist && dist !== city ? dist : ""].filter(Boolean);
-      if (parts.length) return parts.join(" · ");
-    }
-
-    // 3. BigDataCloud 客户端备用（部分地区/IP 可用）
-    const j3 = await fetchJsonWithTimeout(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`,
-      5000
-    );
-    if (j3) {
-      const city = j3.city || j3.principalSubdivision || "";
-      const dist = j3.locality || "";
-      const parts = [city, dist && dist !== city ? dist : ""].filter(Boolean);
-      if (parts.length) return parts.join(" · ");
+      if (j2.name) return j2.name;
     }
 
     // 全部失败时返回空串，绝不把经纬度缓存成地名
