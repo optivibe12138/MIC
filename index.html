@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="assets/optivibe-icon-192.png" />
   <link rel="icon" type="image/png" href="assets/optivibe-mark.png" />
   <title>OPTIVIBE</title>
-  <link rel="stylesheet" href="styles.css?v=20261227j" />
+  <link rel="stylesheet" href="styles.css?v=20270101q" />
 </head>
 <body>
   <div class="studio-backdrop-badge" aria-hidden="true">
@@ -84,6 +84,15 @@
               <span class="camp-wx-strip-lbl" id="camp-wx-text"></span>
             </button>
           </div>
+
+          <section class="home-days-section" id="home-days-section" aria-label="日子：倒计时与纪念日">
+            <div class="home-days-track" id="home-days-row"></div>
+            <div class="home-days-pager" id="home-days-pager" hidden>
+              <button type="button" class="day-pager-arrow" id="btn-day-prev" aria-label="上一个">‹</button>
+              <div class="home-days-dots" id="home-days-dots"></div>
+              <button type="button" class="day-pager-arrow" id="btn-day-next" aria-label="下一个">›</button>
+            </div>
+          </section>
 
           <div class="hud-grid">
             <button type="button" class="px-card hud-tile" id="tile-assets">
@@ -252,6 +261,32 @@
           <div class="diary-list" id="changelog-list"></div>
         </section>
 
+        <!-- 独立详页：日子（倒计时日 & 纪念日 · 三层漏斗 · 纯公历天数） -->
+        <section class="view" id="view-days" data-tab="days" hidden>
+          <div class="view-head">
+            <div>
+              <h1 class="view-title">日子</h1>
+              <p class="view-sub" id="days-view-sub">倒计时与纪念日都在这里</p>
+            </div>
+            <div class="head-btn-group">
+              <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-days-add">+ 新建</button>
+              <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-days-back">← 营地</button>
+            </div>
+          </div>
+
+          <div class="chip-row days-filter-row" id="days-filter-chips">
+            <button type="button" class="chip active" data-day-filter="all">全部</button>
+            <button type="button" class="chip" data-day-filter="countdown">倒计时</button>
+            <button type="button" class="chip" data-day-filter="anniversary">纪念日</button>
+          </div>
+
+          <div class="days-search-wrap" id="days-search-wrap" hidden>
+            <input type="search" id="days-search-input" class="days-search-input" placeholder="搜索日子名称..." autocomplete="off" />
+          </div>
+
+          <div class="days-list-wrap" id="days-list-wrap"></div>
+        </section>
+
         <!-- 独立详页：睡眠记录（完整中文单位 + 90分钟周期 + 评分 + 补记） -->
         <section class="view" id="view-sleep" data-tab="sleep" hidden>
           <div class="view-head">
@@ -267,8 +302,10 @@
           <div class="px-card sleep-hero-card">
             <div class="sleep-hero-status" id="sleep-hero-status">此刻清醒中</div>
             <div class="sleep-hero-timer" id="sleep-hero-timer">--</div>
-            <div class="sleep-cycle-tip" id="sleep-cycle-tip"></div>
-            <button type="button" class="px-btn px-btn-clay full-btn" id="btn-sleep-toggle">晚安，开始记录</button>
+            <div class="sleep-action-row">
+              <button type="button" class="px-btn px-btn-clay full-btn" id="btn-sleep-toggle">晚安，开始记录</button>
+              <button type="button" class="px-btn px-btn-cream sleep-nap-btn" id="btn-sleep-nap">午睡</button>
+            </div>
             <div class="sleep-quality-row" id="sleep-quality-row" hidden>
               <span>刚睡醒感觉如何？</span>
               <div class="chip-row">
@@ -401,6 +438,9 @@
             </button>
             <button type="button" class="setting-row" id="action-layout">
               <span>首页看板布局</span><span>›</span>
+            </button>
+            <button type="button" class="setting-row" id="action-newyear-2027" hidden>
+              <span>2026 年度回顾</span><span>›</span>
             </button>
             <button type="button" class="setting-row" id="action-view-cover">
               <span>回到封面页</span><span>›</span>
@@ -789,7 +829,7 @@
     </div>
   </div>
 
-  <!-- 弹窗：睡眠补记（同画风暖陶弹窗，替代系统 prompt） -->
+  <!-- 弹窗：睡眠补记（直白两行：入睡[哪天几点] → 醒来[哪天几点]） -->
   <div class="modal-backdrop" id="modal-sleep-manual" hidden>
     <div class="px-sheet" role="dialog" aria-modal="true">
       <div class="sheet-handle"></div>
@@ -797,14 +837,34 @@
         <h3>补记睡眠</h3>
         <button type="button" class="sheet-x" data-close="modal-sleep-manual">×</button>
       </div>
-      <form id="form-sleep-manual" class="sheet-body">
-        <label class="field"><span>睡眠时长（小时）</span><input type="number" id="sleep-manual-hours" min="0.5" max="24" step="0.5" value="7.5" required /></label>
-        <div class="chip-row" id="sleep-manual-chips">
-          <button type="button" class="chip" data-shrs="6">6 小时</button>
-          <button type="button" class="chip active" data-shrs="7.5">7.5 小时</button>
-          <button type="button" class="chip" data-shrs="8">8 小时</button>
-          <button type="button" class="chip" data-shrs="9">9 小时</button>
+      <form id="form-sleep-manual" class="sheet-body" novalidate>
+        <div class="px-seg full" id="sleep-manual-kind-seg">
+          <button type="button" class="active" data-smkind="night">整晚睡眠</button>
+          <button type="button" data-smkind="nap">午睡</button>
         </div>
+        <input type="hidden" id="sleep-manual-kind" value="night" />
+        <div class="field">
+          <span>入睡</span>
+          <div class="sleep-dt-row">
+            <select id="sleep-start-d" aria-label="入睡日期"></select>
+            <select id="sleep-start-h" aria-label="入睡小时"></select>
+            <span class="sleep-time-colon">:</span>
+            <select id="sleep-start-m" aria-label="入睡分钟"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>醒来</span>
+          <div class="sleep-dt-row">
+            <select id="sleep-end-d" aria-label="醒来日期"></select>
+            <select id="sleep-end-h" aria-label="醒来小时"></select>
+            <span class="sleep-time-colon">:</span>
+            <select id="sleep-end-m" aria-label="醒来分钟"></select>
+          </div>
+        </div>
+
+        <div class="sleep-calc-bar" id="sleep-calc-bar">共 8 小时</div>
+
         <div class="sheet-foot">
           <button type="button" class="px-btn px-btn-cream" data-close="modal-sleep-manual">取消</button>
           <button type="submit" class="px-btn px-btn-clay">保存</button>
@@ -840,6 +900,115 @@
           <div class="sheet-foot" style="margin-top:8px;">
             <button type="button" class="px-btn px-btn-clay full-btn" id="btn-backup-restore">确认载入存档</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：新增/编辑日子（倒计时日 & 纪念日 · 极简暖陶风） -->
+  <div class="modal-backdrop" id="modal-day" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3 id="modal-day-title">记一个日子</h3>
+        <button type="button" class="sheet-x" data-close="modal-day">×</button>
+      </div>
+      <form id="form-day" class="sheet-body" novalidate>
+        <input type="hidden" name="id" />
+        <div class="px-seg full" id="day-type-seg">
+          <button type="button" class="active" data-day-type="countdown">倒计时</button>
+          <button type="button" data-day-type="anniversary">纪念日</button>
+        </div>
+        <div class="day-type-locked" id="day-type-locked" hidden>
+          <span class="day-en-tag" id="day-type-locked-tag">MEMORY</span>
+          <span id="day-type-locked-lbl">纪念日（创建后不可切换类型）</span>
+        </div>
+        <input type="hidden" name="dayType" id="day-type-input" value="countdown" />
+
+        <label class="field">
+          <span>名称</span>
+          <input type="text" name="title" id="day-title-input" required maxlength="32" placeholder="例如：看演唱会、开始准备考试" autocomplete="off" />
+        </label>
+
+        <div class="field">
+          <span id="day-date-label">目标日期</span>
+          <div class="dob-selects" id="day-dob-selects">
+            <select id="day-dob-year" aria-label="年份"></select>
+            <select id="day-dob-month" aria-label="月份"></select>
+            <select id="day-dob-day" aria-label="日期"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>图标</span>
+          <div class="day-icon-row" id="day-icon-picker">
+            <button type="button" class="day-ico-btn active" data-day-icon="heart" data-ico-label="恋爱" aria-label="恋爱"></button>
+            <button type="button" class="day-ico-btn" data-day-icon="cake" data-ico-label="生日" aria-label="生日"></button>
+            <button type="button" class="day-ico-btn" data-day-icon="ticket" data-ico-label="演出" aria-label="演出"></button>
+            <button type="button" class="day-ico-btn" data-day-icon="plane" data-ico-label="旅行" aria-label="旅行"></button>
+            <button type="button" class="day-ico-btn" data-day-icon="book" data-ico-label="学习" aria-label="学习"></button>
+            <button type="button" class="day-ico-btn" data-day-icon="flag" data-ico-label="目标" aria-label="目标"></button>
+          </div>
+          <input type="hidden" name="icon" id="day-icon-input" value="ticket" />
+        </div>
+
+        <label class="field" id="day-note-field">
+          <span>此时此刻的感受</span>
+          <textarea name="note" id="day-note-input" rows="3" maxlength="200" placeholder="写下此刻的心情，或者期待的事…"></textarea>
+          <span class="day-field-tip" id="day-note-tip" hidden>留下一点什么吧</span>
+        </label>
+
+        <label class="day-toggle-row day-pin-plain">
+          <span>置顶到首页</span>
+          <input type="checkbox" name="pinned" id="day-pinned-input" />
+        </label>
+
+        <div class="sheet-foot">
+          <button type="button" class="px-btn px-btn-danger px-btn-sm" id="btn-day-delete" hidden>删除</button>
+          <div class="spacer"></div>
+          <button type="button" class="px-btn px-btn-cream" data-close="modal-day">取消</button>
+          <button type="submit" class="px-btn px-btn-clay">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：回看某个日子 & 多条时间胶囊感受 -->
+  <div class="modal-backdrop" id="modal-day-detail" hidden>
+    <div class="px-sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div>
+          <h3 id="dd-title">--</h3>
+          <p class="sheet-sub" id="dd-sub">--</p>
+        </div>
+        <button type="button" class="sheet-x" data-close="modal-day-detail">×</button>
+      </div>
+      <div class="sheet-body">
+        <div class="dd-hero">
+          <div class="day-banner-ico" id="dd-ico"></div>
+          <div class="dd-flip-wrap" id="dd-flip-wrap"></div>
+          <span class="day-en-tag" id="dd-en-tag">MEMORY</span>
+        </div>
+
+        <div class="dd-notes-wrap">
+          <div class="dd-notes-head">
+            <span class="dd-note-lbl">写下的感受</span>
+            <span class="dd-notes-count" id="dd-notes-count"></span>
+          </div>
+          <div class="dd-notes-list" id="dd-notes-list"></div>
+          <form class="dd-add-note-form" id="form-dd-note" novalidate>
+            <input type="text" id="dd-new-note" maxlength="200" placeholder="新记一句此刻的感受…" autocomplete="off" />
+            <button type="submit" class="px-btn px-btn-clay px-btn-sm">记下</button>
+          </form>
+          <span class="day-field-tip" id="dd-note-tip" hidden>留下一点什么吧</span>
+        </div>
+
+        <div class="sheet-foot dd-foot">
+          <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-dd-all">全部日子</button>
+          <button type="button" class="px-btn px-btn-cream px-btn-sm" id="btn-dd-new">＋ 新建</button>
+          <div class="spacer"></div>
+          <button type="button" class="px-btn px-btn-clay px-btn-sm" id="btn-dd-edit">编辑</button>
         </div>
       </div>
     </div>
@@ -926,11 +1095,12 @@
     </div>
   </div>
 
-  <script src="pixel-art.js?v=20261227j"></script>
-  <script src="schema.js?v=20261227j"></script>
-  <script src="weather.js?v=20261227j"></script>
-  <script src="games.js?v=20261227j"></script>
-  <script src="app.js?v=20261227j"></script>
+  <script src="pixel-art.js?v=20270101q"></script>
+  <script src="schema.js?v=20270101q"></script>
+  <script src="weather.js?v=20270101q"></script>
+  <script src="games.js?v=20270101q"></script>
+  <script src="newyear.js?v=20270101q"></script>
+  <script src="app.js?v=20270101q"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

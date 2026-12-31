@@ -24,6 +24,8 @@
   let state = loadState();
   let radarRange = "14";
   let questFilter = "all";
+  let daysFilter = "all";
+  let daysSearch = "";
   let aiSelection = { profile: true, assets: true, quests: true, changelog: true };
   let toastTimer = null;
   let audioCtx = null;
@@ -364,7 +366,7 @@
   }
 
   function startBgm() {
-    if (!state.sound || state.bgm === false || !inDashboard || document.hidden) return;
+    if (!state.sound || state.bgm === false || !inDashboard || document.hidden || window.OptivibeNewYear?.isOpen?.()) return;
     const bus = getAudioBus();
     if (!bus || !bgmGainNode) return;
     const isNight = document.documentElement.getAttribute("data-theme") === "clay-night";
@@ -546,16 +548,24 @@
 
   /* ---------- 像素图标 & 主题 ---------- */
   /* ---------- 年 / 月 / 日 三联下拉栏（自动算闰年与当月天数） ---------- */
-  function populateDobYearMonth(prefix) {
+  function populateDobYearMonth(prefix, dayMode = "countdown") {
     const yEl = document.getElementById(`${prefix}-dob-year`);
     const mEl = document.getElementById(`${prefix}-dob-month`);
     const dEl = document.getElementById(`${prefix}-dob-day`);
     if (!yEl || !mEl || !dEl) return;
 
     const nowY = new Date().getFullYear();
-    const years = prefix === "q"
-      ? Array.from({ length: 6 }, (_, i) => nowY + i)
-      : Array.from({ length: nowY - 1939 }, (_, i) => nowY - i);
+    let years;
+    if (prefix === "q") {
+      years = Array.from({ length: 6 }, (_, i) => nowY + i);
+    } else if (prefix === "day") {
+      // 始终从当年开始：倒计时往未来排，纪念日往过去排，方便上下滑动
+      years = dayMode === "anniversary"
+        ? Array.from({ length: nowY - 1949 }, (_, i) => nowY - i)
+        : Array.from({ length: 20 }, (_, i) => nowY + i);
+    } else {
+      years = Array.from({ length: nowY - 1939 }, (_, i) => nowY - i);
+    }
     yEl.innerHTML = `<option value="">年</option>` + years.map((y) => {
       return `<option value="${y}">${y} 年</option>`;
     }).join("");
@@ -564,6 +574,7 @@
       return `<option value="${String(m).padStart(2, "0")}">${m} 月</option>`;
     }).join("");
     updateDobDays(prefix);
+    [yEl, mEl, dEl].forEach(syncClaySelect);
   }
 
   function updateDobDays(prefix) {
@@ -631,6 +642,7 @@
       "#asset-cat-select",
       "#tx-account-select",
       ".dob-selects select",
+      ".sleep-dt-row select",
     ];
     document.querySelectorAll(selectors.join(",")).forEach((sel) => {
       if (sel.parentElement?.classList.contains("clay-select")) {
@@ -716,6 +728,8 @@
     populateDobYearMonth("ob");
     populateDobYearMonth("pf");
     populateDobYearMonth("q");
+    populateDobYearMonth("day");
+    populateSleepTimeSelects();
     renderAvatarChoices("ob-avatar-picker", 0, 54);
     renderAvatarChoices("pf-avatar-picker", 0, 52);
   }
@@ -776,7 +790,14 @@
     }
   }
 
+  function syncNewYearReplayEntry() {
+    const btn = document.getElementById("action-newyear-2027");
+    if (!btn) return;
+    btn.hidden = !Boolean(window.OptivibeNewYear?.isReplayUnlocked?.());
+  }
+
   function switchTab(tab, silent = false) {
+    if (tab === "settings" || tab === "workshop") syncNewYearReplayEntry();
     document.querySelectorAll(".view").forEach((v) => {
       v.hidden = v.dataset.tab !== tab;
       v.classList.toggle("active", v.dataset.tab === tab);
@@ -809,8 +830,6 @@
         const stEl = document.getElementById("sleep-hero-timer");
         if (stEl) stEl.textContent = `已睡 ${fmtClockElapsed(elapsedMs)}`;
       }
-      const cycEl = document.getElementById("sleep-cycle-tip");
-      if (cycEl && !state.sleepStartAt) cycEl.textContent = getSleepCycleSuggestions();
       const sinceBox = document.getElementById("profile-since-box");
       if (sinceBox && state.startedAt && !document.getElementById("modal-profile").hidden) {
         sinceBox.textContent = `始于 ${state.startedAt} · 已相伴 ${D.elapsedSince(state.startedAt)}`;
@@ -841,11 +860,24 @@
     const notices = collectNotices();
     const urgent = notices[0];
     const who = state.profile.name || "你";
-    let text = `${D.greetingPeriod()}，${who}！${MOODS[mood].reply}`;
+    const dayHit = getTopDayReminder();
+    const sleepMsg = getHomeSleepBubbleMessage(mood);
+    let text = `${D.greetingPeriod()}，${who}！${pickMoodReply(mood)}`;
     if (urgent && urgent.days <= 3) {
       const when = urgent.days < 0 ? `逾期 ${Math.abs(urgent.days)} 天` : urgent.days === 0 ? "就是今天" : `还有 ${urgent.days} 天`;
       const g = urgent.assetImpact < 0 ? `，备好 ${fmtG(Math.abs(urgent.assetImpact))}` : "";
       text = `${D.greetingPeriod()}！${who}，「${urgent.title}」${when}${g}～`;
+    } else if (dayHit) {
+      const { item, ev } = dayHit;
+      if (ev.milestone.level === "today") {
+        text = `${D.greetingPeriod()}！${who}，今天是「${item.title}」（${ev.milestone.text}）～`;
+      } else if (ev.milestone.level === "milestone") {
+        text = `${D.greetingPeriod()}！${who}，「${item.title}」已经 ${ev.milestone.text} 啦～`;
+      } else {
+        text = `${D.greetingPeriod()}！${who}，距「${item.title}」${ev.milestone.text}～`;
+      }
+    } else if (sleepMsg) {
+      text = `${D.greetingPeriod()}，${who}！${sleepMsg}`;
     }
     document.getElementById("speech-speaker").textContent = MOODS[mood].label;
     document.getElementById("speech-text").textContent = text;
@@ -1193,42 +1225,212 @@
       : `<div class="empty-tip">暂无记录</div>`;
   }
 
+  function populateSleepTimeSelects() {
+    const dayOpts = [];
+    for (let i = 0; i >= -6; i--) {
+      const ds = isoOffset(i);
+      const d = new Date(ds + "T00:00:00");
+      const md = `${d.getMonth() + 1}/${d.getDate()}`;
+      const lbl = i === 0 ? `今天 ${md}` : i === -1 ? `昨天 ${md}` : i === -2 ? `前天 ${md}` : md;
+      dayOpts.push(`<option value="${ds}">${lbl}</option>`);
+    }
+    const dHtml = dayOpts.join("");
+    const hOpts = Array.from({ length: 24 }, (_, i) => {
+      const v = String(i).padStart(2, "0");
+      return `<option value="${v}">${v}</option>`;
+    }).join("");
+    const mOpts = Array.from({ length: 12 }, (_, i) => {
+      const v = String(i * 5).padStart(2, "0");
+      return `<option value="${v}">${v}</option>`;
+    }).join("");
+    ["sleep-start-d", "sleep-end-d"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) { el.innerHTML = dHtml; syncClaySelect(el); }
+    });
+    ["sleep-start-h", "sleep-end-h"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) { el.innerHTML = hOpts; syncClaySelect(el); }
+    });
+    ["sleep-start-m", "sleep-end-m"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) { el.innerHTML = mOpts; syncClaySelect(el); }
+    });
+  }
+
+  function calcSleepManualRange() {
+    const sd = document.getElementById("sleep-start-d")?.value || isoOffset(-1);
+    const sh = Number(document.getElementById("sleep-start-h")?.value ?? 23);
+    const sm = Number(document.getElementById("sleep-start-m")?.value ?? 30);
+    const ed = document.getElementById("sleep-end-d")?.value || isoOffset(0);
+    const eh = Number(document.getElementById("sleep-end-h")?.value ?? 7);
+    const em = Number(document.getElementById("sleep-end-m")?.value ?? 30);
+    const [sy, smon, sday] = sd.split("-").map(Number);
+    const [ey, emon, eday] = ed.split("-").map(Number);
+    const startDate = new Date(sy, smon - 1, sday, sh, sm, 0, 0);
+    const endDate = new Date(ey, emon - 1, eday, eh, em, 0, 0);
+    const mins = Math.round((endDate.getTime() - startDate.getTime()) / 60000);
+    const fmtHM = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    return {
+      startAt: startDate.getTime(),
+      endAt: endDate.getTime(),
+      mins,
+      wakeDateStr: ed,
+      wakeTime: fmtHM(endDate),
+    };
+  }
+
+  function updateSleepCalcBar() {
+    const bar = document.getElementById("sleep-calc-bar");
+    if (!bar) return;
+    const r = calcSleepManualRange();
+    if (r.mins <= 0) {
+      bar.classList.add("is-warn");
+      bar.textContent = "醒来时间要晚于入睡时间";
+    } else if (r.mins > 1440) {
+      bar.classList.add("is-warn");
+      bar.textContent = "单次睡眠不能超过 24 小时";
+    } else {
+      bar.classList.remove("is-warn");
+      const h = Math.floor(r.mins / 60);
+      const m = r.mins % 60;
+      bar.textContent = h <= 0 ? `共 ${m} 分钟` : m === 0 ? `共 ${h} 小时` : `共 ${h} 小时 ${m} 分钟`;
+    }
+  }
+
+  function setSleepSelectVal(id, val) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value = val;
+    syncClaySelect(el);
+  }
+
+  const MOOD_POOLS = {
+    smile: [
+      "风清气朗，今天适合去做点喜欢的事。",
+      "心情亮堂堂的，想到什么就放心去试试吧。",
+      "状态挺在线的，顺手把小愿望往前推一点。",
+      "今天看着很有干劲，别忘了也留点开心给自己。",
+    ],
+    calm: [
+      "慢一点也没关系，此刻刚刚好。",
+      "不急不躁的一天，按自己的步调走就行。",
+      "安稳就很珍贵，深呼吸一下再继续吧。",
+      "像一杯温水一样舒服，今天挺让人安心的。",
+    ],
+    tired: [
+      "歇一会儿吧，热茶和好眠都留给你。",
+      "有点累的时候不用硬撑，把脚步放轻一点。",
+      "今天已经够努力了，给自己松松绑吧。",
+      "哪怕只发呆十分钟，也是很正经的充电。",
+    ],
+    lazy: [
+      "发会儿呆也挺好，日子不用总是赶路。",
+      "允许自己今天松松垮垮的，什么都不想也没关系。",
+      "放空模式已开启，难得清闲就好好享受。",
+      "今天适合躺平晒太阳，天不会塌下来的。",
+    ],
+  };
+
+  function pickMoodReply(mood) {
+    const pool = MOOD_POOLS[mood] || MOOD_POOLS.smile;
+    const seed = new Date().getHours() + (state.moodClicks || 0);
+    return pool[seed % pool.length];
+  }
+
+  function getHomeSleepBubbleMessage(mood) {
+    const logs = (state.sleepLogs || []).filter((r) => r.kind !== "nap");
+    if (!logs.length) return null;
+    const today = D.todayStr();
+    const yest = isoOffset(-1);
+
+    const dayTotal = (ds) => logs.filter((r) => r.date === ds).reduce((s, r) => s + (r.mins || 0), 0);
+    const tMins = dayTotal(today);
+    const yMins = dayTotal(yest);
+
+    // 1. 突发睡得很不好（今天 < 5h）或连续 2 晚没睡够（< 6h）：按当前心情给不同关怀
+    if ((tMins > 0 && tMins < 300) || (tMins > 0 && yMins > 0 && tMins < 360 && yMins < 360)) {
+      const byMood = {
+        smile: "昨晚没太睡好，但看你精气神还行～记得多喝水，今晚早点歇。",
+        calm: "睡眠有点欠账啦，今天就放慢一点，让自己松一口气。",
+        tired: "没睡够确实容易累，今天别太勉强自己，能歇就歇一会儿。",
+        lazy: "睡少的时候就别跟自己较劲了，慢慢摸会儿鱼，今晚早点睡。",
+      };
+      return byMood[mood] || byMood.calm;
+    }
+
+    // 2. 连续 2 晚偏久（≥ 10h）
+    if (tMins >= 600 && yMins >= 600) {
+      const byMood = {
+        smile: "连着两晚睡得满满当当，是不是把攒的觉都补回来了？",
+        calm: "连着睡得挺久，喝杯温水慢慢醒神，节奏很稳。",
+        tired: "连着两晚睡这么久还是有点乏的话，记得多通风、晒晒太阳。",
+        lazy: "这觉补得挺彻底，今天慢慢启动就好。",
+      };
+      return byMood[mood] || byMood.calm;
+    }
+
+    // 3. 今天睡得扎实（7.5h–9h）：四个心情各一句不同的鼓励
+    if (tMins >= 450 && tMins <= 540) {
+      const byMood = {
+        smile: "昨晚睡得真扎实！电量满格，今天可以轻快地去做喜欢的事。",
+        calm: "睡饱的一天特别踏实，慢慢来，按自己的节奏就好。",
+        tired: "昨晚睡得其实不错，如果还是有点乏，中午也歇一小会儿吧。",
+        lazy: "好觉都睡到位了，今天允许自己松松垮垮地待一会儿。",
+      };
+      return byMood[mood] || byMood.smile;
+    }
+
+    return null;
+  }
+
   function renderSleepView() {
     const statusEl = document.getElementById("sleep-hero-status");
     const timerEl = document.getElementById("sleep-hero-timer");
-    const cycEl = document.getElementById("sleep-cycle-tip");
     const btnEl = document.getElementById("btn-sleep-toggle");
+    const napBtn = document.getElementById("btn-sleep-nap");
     const logs = state.sleepLogs || [];
 
     if (state.sleepStartAt) {
+      const isNap = state.sleepMode === "nap";
       const elapsedMs = Math.max(0, Date.now() - state.sleepStartAt);
       const st = new Date(state.sleepStartAt);
       const hhmm = `${String(st.getHours()).padStart(2, "0")}:${String(st.getMinutes()).padStart(2, "0")}`;
-      if (statusEl) statusEl.textContent = `睡眠中 · 始于 ${hhmm}`;
-      if (timerEl) timerEl.textContent = `已睡 ${fmtClockElapsed(elapsedMs)}`;
-      if (cycEl) cycEl.hidden = true;
-      if (btnEl) btnEl.textContent = "早安，结束记录";
+      if (statusEl) statusEl.textContent = `${isNap ? "午睡中" : "睡眠中"} · 始于 ${hhmm}`;
+      if (timerEl) {
+        timerEl.hidden = false;
+        timerEl.textContent = `已睡 ${fmtClockElapsed(elapsedMs)}`;
+      }
+      if (btnEl) btnEl.textContent = isNap ? "醒了，结束午睡" : "早安，结束记录";
+      if (napBtn) napBtn.hidden = true;
     } else {
       if (statusEl) statusEl.textContent = "此刻清醒中";
-      if (timerEl) timerEl.textContent = logs[0] ? fmtSleepDuration(logs[0].mins) : "--";
-      if (cycEl) { cycEl.hidden = false; cycEl.textContent = getSleepCycleSuggestions(); }
+      if (timerEl) timerEl.hidden = true;
       if (btnEl) btnEl.textContent = "晚安，开始记录";
+      if (napBtn) napBtn.hidden = false;
     }
 
-    // 近 7 天柱状图 + 8h 虚线 + 平均/最长/最短
+    // 近 7 天柱状图（主睡眠独立统计均值，午睡单独计数不拉低平均睡眠时长）
     const barsEl = document.getElementById("sleep-bars");
     const avgEl = document.getElementById("sleep-avg-badge");
     const statsEl = document.getElementById("sleep-stats-row");
-    const recent = logs.slice(0, 7);
-    const avgMins = recent.length ? Math.round(recent.reduce((s, r) => s + (r.mins || 0), 0) / recent.length) : 0;
+    const mainLogs = logs.filter((r) => r.kind !== "nap");
+    const recentMain = mainLogs.slice(0, 7);
+    const recentNaps = logs.filter((r) => r.kind === "nap" && r.date >= isoOffset(-6));
+    const avgMins = recentMain.length ? Math.round(recentMain.reduce((s, r) => s + (r.mins || 0), 0) / recentMain.length) : 0;
     if (avgEl) avgEl.textContent = avgMins ? `平均 ${fmtSleepDuration(avgMins)}` : "暂无";
     const sSub = document.getElementById("sleep-avg-sub");
-    if (sSub) sSub.textContent = avgMins ? `近 7 天平均 ${fmtSleepDuration(avgMins)}` : "";
+    if (sSub) {
+      const napPart = recentNaps.length ? ` · 午睡 ${recentNaps.length} 次` : "";
+      sSub.textContent = avgMins ? `近 7 天平均 ${fmtSleepDuration(avgMins)}${napPart}` : (recentNaps.length ? `近 7 天午睡 ${recentNaps.length} 次` : "");
+    }
     if (statsEl) {
-      if (recent.length) {
-        const mx = Math.max(...recent.map((r) => r.mins || 0));
-        const mn = Math.min(...recent.map((r) => r.mins || 0));
-        statsEl.innerHTML = `<span>最长 ${fmtSleepDuration(mx)}</span><span>最短 ${fmtSleepDuration(mn)}</span>`;
+      if (recentMain.length) {
+        const mx = Math.max(...recentMain.map((r) => r.mins || 0));
+        const mn = Math.min(...recentMain.map((r) => r.mins || 0));
+        const napTxt = recentNaps.length ? `<span>午睡 ${recentNaps.length} 次</span>` : "";
+        statsEl.innerHTML = `<span>最长 ${fmtSleepDuration(mx)}</span><span>最短 ${fmtSleepDuration(mn)}</span>${napTxt}`;
+      } else if (recentNaps.length) {
+        statsEl.innerHTML = `<span>近 7 天午睡 ${recentNaps.length} 次</span>`;
       } else {
         statsEl.innerHTML = `<span>记录满 1 晚后自动统计</span>`;
       }
@@ -1238,7 +1440,7 @@
       for (let i = 6; i >= 0; i--) {
         const key = isoOffset(-i);
         const d = new Date(key + "T00:00:00");
-        const mins = logs.filter((r) => r.date === key).reduce((s, r) => s + (r.mins || 0), 0);
+        const mins = mainLogs.filter((r) => r.date === key).reduce((s, r) => s + (r.mins || 0), 0);
         days.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, mins });
       }
       const maxM = Math.max(540, ...days.map((d) => d.mins));
@@ -1253,10 +1455,11 @@
       ? logs.slice(0, 20).map((r, idx) => {
           const st = new Date(r.startAt);
           const sTime = `${String(st.getHours()).padStart(2, "0")}:${String(st.getMinutes()).padStart(2, "0")}`;
+          const kindTag = r.kind === "nap" ? `<span class="sleep-kind-pill">午睡</span>` : "";
           const qTag = r.quality ? `<span class="sleep-q-pill">${esc(r.quality)}</span>` : "";
-          return `<div class="sleep-log-item"><div class="sleep-log-main"><span class="sleep-log-dur">${fmtSleepDuration(r.mins)}${qTag}</span><span class="sleep-log-meta">${esc(r.date)} · ${sTime} → ${esc(r.wakeTime)}</span></div><button type="button" class="mini-del-btn" data-sleep-del="${idx}" aria-label="删除">×</button></div>`;
+          return `<div class="sleep-log-item"><div class="sleep-log-main"><span class="sleep-log-dur">${fmtSleepDuration(r.mins)}${kindTag}${qTag}</span><span class="sleep-log-meta">${esc(r.date)} · ${sTime} → ${esc(r.wakeTime)}</span></div><button type="button" class="mini-del-btn" data-sleep-del="${idx}" aria-label="删除">×</button></div>`;
         }).join("")
-      : `<div class="empty-tip">今晚睡前点一下「晚安」，明天醒来就能看到记录。</div>`;
+      : `<div class="empty-tip">今晚睡前点一下「晚安」，中午也能点「午睡」小憩一下。</div>`;
   }
 
   let activeGameCtrl = null;
@@ -1632,9 +1835,468 @@
     });
   }
 
+  /* ==========================================================
+     日子（倒计时日 & 纪念日 · 首页三层漏斗 + 详情页 + 弹窗 + .ics）
+     ========================================================== */
+  const DAYS_API = window.LifeOSDays;
+
+  function ensureDaysArray() {
+    if (!Array.isArray(state.days)) state.days = [];
+    return state.days;
+  }
+
+  function getEvaluatedDays() {
+    const today = D.todayStr();
+    return ensureDaysArray().map((item) => ({
+      item,
+      ev: DAYS_API ? DAYS_API.evaluate(item, today) : { kind: "anniversary", num: 0, prefix: "已", unit: "天", badge: "纪念", headline: "", subline: "", milestone: null, sortGroup: 1, sortVal: 0 },
+    }));
+  }
+
+  function getTopDayReminder() {
+    const active = getEvaluatedDays().filter((x) => !x.item.archived && x.ev.milestone);
+    if (!active.length) return null;
+    const rank = { today: 0, urgent: 1, milestone: 2, soon: 3 };
+    active.sort((a, b) => (rank[a.ev.milestone.level] ?? 9) - (rank[b.ev.milestone.level] ?? 9));
+    return active[0];
+  }
+
+  function isItemAnniversary(item) {
+    return Boolean(item && (item.asAnniversary || item.originType === "anniversary"));
+  }
+
+  let homeDayIdx = 0;
+  let homeDayCount = 0;
+
+  function scrollHomeDaysTo(idx) {
+    const row = document.getElementById("home-days-row");
+    if (!row || homeDayCount <= 1) return;
+    homeDayIdx = ((idx % homeDayCount) + homeDayCount) % homeDayCount;
+    const targetCard = row.children[homeDayIdx];
+    const leftPos = targetCard ? targetCard.offsetLeft : homeDayIdx * (row.clientWidth + 10);
+    row.scrollTo({ left: leftPos, behavior: "smooth" });
+    document.querySelectorAll("#home-days-dots button").forEach((b, i) => {
+      b.classList.toggle("active", i === homeDayIdx);
+    });
+  }
+
+  function renderHomeDays() {
+    const row = document.getElementById("home-days-row");
+    const pager = document.getElementById("home-days-pager");
+    const dots = document.getElementById("home-days-dots");
+    if (!row) return;
+
+    const all = getEvaluatedDays().filter((x) => !x.item.archived);
+
+    // 1. 一条记录都没有时：展示单条票根式空状态
+    if (all.length === 0) {
+      homeDayCount = 0;
+      if (pager) pager.hidden = true;
+      row.innerHTML = `
+        <button type="button" class="day-banner-card is-empty" data-home-day-list="1">
+          <div class="day-flip-left">
+            <div class="day-banner-ico">${P.icon("calendar", 20)}</div>
+            <div class="day-banner-copy">
+              <div class="day-banner-title-line"><strong>日子</strong></div>
+              <div class="day-banner-sub">记一个倒计时或纪念日</div>
+            </div>
+          </div>
+          <div class="day-flip-right">
+            <span class="day-banner-chevron">›</span>
+          </div>
+        </button>`;
+      return;
+    }
+
+    // 2. 严格尊重「置顶到首页」：只有勾选置顶且未过期的条目才出现在首页
+    const hitRank = { today: 0, urgent: 1, milestone: 2, soon: 3 };
+    const picked = all
+      .filter((x) => x.item.pinned && !x.ev.isExpired)
+      .sort((a, b) => {
+        const ra = a.ev.milestone ? (hitRank[a.ev.milestone.level] ?? 9) : 99;
+        const rb = b.ev.milestone ? (hitRank[b.ev.milestone.level] ?? 9) : 99;
+        if (ra !== rb) return ra - rb;
+        return (isItemAnniversary(a.item) ? 1 : 0) - (isItemAnniversary(b.item) ? 1 : 0);
+      });
+
+    // 3. 如果有记录但全都没置顶：显示安静入口，绝不强行把未置顶项塞回首页
+    if (picked.length === 0) {
+      homeDayCount = 0;
+      if (pager) pager.hidden = true;
+      row.innerHTML = `
+        <button type="button" class="day-banner-card is-empty" data-home-day-list="1">
+          <div class="day-flip-left">
+            <div class="day-banner-ico">${P.icon("calendar", 20)}</div>
+            <div class="day-banner-copy">
+              <div class="day-banner-title-line"><strong>日子</strong><span class="day-widget-tag">${all.length} 件</span></div>
+              <div class="day-banner-sub">点开查看全部 · 勾选「置顶」会出现在这里</div>
+            </div>
+          </div>
+          <div class="day-flip-right">
+            <span class="day-banner-chevron">›</span>
+          </div>
+        </button>`;
+      return;
+    }
+
+    homeDayCount = picked.length;
+    if (homeDayIdx >= homeDayCount) homeDayIdx = 0;
+
+    row.innerHTML = picked.map(({ item, ev }) => {
+      const isAnni = isItemAnniversary(item);
+      const isHit = Boolean(ev.milestone);
+      const cls = [
+        "day-banner-card",
+        isAnni ? "is-anni" : "",
+        isHit && (ev.milestone.level === "today" || ev.milestone.level === "urgent") ? "is-urgent" : "",
+      ].filter(Boolean).join(" ");
+
+      const enLabel = isAnni ? "MEMORY" : "DEADLINE";
+      const showSpecialTag = isHit && !ev.isToday;
+      const tagHtml = showSpecialTag
+        ? `<span class="day-widget-tag is-hit">${esc(ev.milestone.text)}</span>`
+        : "";
+
+      const dateDisplay = String(item.date || "").replace(/-/g, ".");
+
+      const flipHtml = ev.isToday
+        ? `<div class="day-flip-row"><span class="day-flip-tile is-today-tile">就在今天</span></div>`
+        : `<div class="day-flip-row"><span class="day-flip-affix">${esc(ev.prefix)}</span><span class="day-flip-tile">${ev.num}</span><span class="day-flip-affix">${esc(ev.unit)}</span></div>`;
+
+      return `
+        <button type="button" class="${cls}" data-home-day-id="${esc(item.id)}">
+          <div class="day-flip-left">
+            <div class="day-banner-ico">${P.icon(item.icon || (isAnni ? "heart" : "ticket"), 20)}</div>
+            <div class="day-banner-copy">
+              <div class="day-tag-line">
+                <span class="day-en-tag">${enLabel}</span>
+                ${tagHtml}
+              </div>
+              <div class="day-banner-title-line">
+                <strong>${esc(item.title)}</strong>
+              </div>
+              <div class="day-banner-sub">${esc(dateDisplay)}</div>
+            </div>
+          </div>
+          <div class="day-flip-right">
+            ${flipHtml}
+            <span class="day-banner-chevron">›</span>
+          </div>
+        </button>`;
+    }).join("");
+
+    if (pager && dots) {
+      if (picked.length > 1) {
+        pager.hidden = false;
+        dots.innerHTML = picked
+          .map((_, i) => `<button type="button" data-day-dot="${i}" class="${i === homeDayIdx ? "active" : ""}" aria-label="切换到第 ${i + 1} 张"></button>`)
+          .join("");
+      } else {
+        pager.hidden = true;
+      }
+    }
+    row.scrollLeft = homeDayIdx * ((row.clientWidth || 0) + 10);
+  }
+
+  function getDayNotes(item) {
+    if (!item) return [];
+    if (Array.isArray(item.notes) && item.notes.length) return item.notes;
+    const legacyText = (item.note || "").trim();
+    if (!legacyText) return [];
+    const dateStr = String(item.createdAt || "").split(" ")[0] || item.date || D.todayStr();
+    return [{ id: "legacy", text: legacyText, date: dateStr, dayLabel: "", at: item.createdAt || "" }];
+  }
+
+  function renderDayCardHtml(item, ev) {
+    const isAnni = isItemAnniversary(item);
+    const isHit = Boolean(ev.milestone);
+    const cls = [
+      "px-card day-item-card",
+      isAnni ? "is-anni" : "",
+      ev.isExpired ? "is-expired" : "",
+      isHit ? "is-hit" : "",
+    ].filter(Boolean).join(" ");
+    const pinMark = item.pinned ? `<span class="ico-sm">${P.icon("pin", 12)}</span>` : "";
+    const numHtml = ev.isToday
+      ? `<div class="day-num-row"><strong class="is-today-txt">就在今天</strong></div>`
+      : `<div class="day-num-row"><small>${esc(ev.prefix)}</small><strong>${ev.num}</strong><small>${esc(ev.unit)}</small></div>`;
+    const tagHtml = isHit && !ev.isToday
+      ? `<span class="day-widget-tag is-hit">${esc(ev.milestone.text)}</span>`
+      : (ev.isExpired ? `<span class="day-widget-tag">已结束</span>` : "");
+    const notes = getDayNotes(item);
+    const latestNote = notes[0];
+    const notePreview = latestNote
+      ? ` · ${String(latestNote.text || "").replace(/\s+/g, " ").trim()}`
+      : "";
+    return `
+      <button type="button" class="${cls}" data-day-edit="${esc(item.id)}">
+        <div class="day-item-ico">${P.icon(item.icon || (isAnni ? "heart" : "ticket"), 20)}</div>
+        <div class="day-item-body">
+          <div class="day-item-title-row">${pinMark}<strong>${esc(item.title)}</strong></div>
+          <div class="day-item-meta">${isAnni ? "起始日期" : "目标日期"} · ${esc(String(item.date || "").replace(/-/g, "."))}${esc(notePreview)}</div>
+        </div>
+        <div class="day-item-right">
+          ${tagHtml}
+          ${numHtml}
+        </div>
+      </button>`;
+  }
+
+  function renderDaysView() {
+    const wrap = document.getElementById("days-list-wrap");
+    const sub = document.getElementById("days-view-sub");
+    const searchWrap = document.getElementById("days-search-wrap");
+    if (!wrap) return;
+
+    const allRaw = getEvaluatedDays();
+    if (searchWrap) searchWrap.hidden = allRaw.length < 10;
+
+    const kw = daysSearch.trim().toLowerCase();
+    const filtered = kw
+      ? allRaw.filter((x) => (x.item.title || "").toLowerCase().includes(kw))
+      : allRaw;
+
+    const activeItems = filtered.filter((x) => !x.item.archived && !x.ev.isExpired);
+    // 严格互斥分类：每条记录只会出现在唯一一个分组里，绝不重复！
+    const countdowns = activeItems.filter((x) => !isItemAnniversary(x.item)).sort((a, b) => {
+      if (Boolean(a.item.pinned) !== Boolean(b.item.pinned)) return a.item.pinned ? -1 : 1;
+      return a.ev.sortVal - b.ev.sortVal;
+    });
+    const annis = activeItems.filter((x) => isItemAnniversary(x.item)).sort((a, b) => {
+      if (Boolean(a.item.pinned) !== Boolean(b.item.pinned)) return a.item.pinned ? -1 : 1;
+      return (b.ev.num || 0) - (a.ev.num || 0);
+    });
+    const archivedOrExpired = filtered.filter((x) => x.item.archived || x.ev.isExpired);
+
+    if (sub) {
+      sub.textContent = `${countdowns.length} 个倒计时 · ${annis.length} 个纪念日`;
+    }
+
+    document.querySelectorAll("#days-filter-chips .chip").forEach((c) => {
+      c.classList.toggle("active", c.dataset.dayFilter === daysFilter);
+    });
+
+    if (allRaw.length === 0) {
+      wrap.innerHTML = `
+        <div class="px-card days-empty-card">
+          <span class="ico-sm">${P.icon("ticket", 26)}</span>
+          <strong>还没有记录任何日子</strong>
+          <p>记下期待的演唱会，或某个开始努力的纪念日吧</p>
+          <button type="button" class="px-btn px-btn-clay px-btn-sm" data-days-empty-add="1">＋ 记第一个日子</button>
+        </div>`;
+      return;
+    }
+
+    const blocks = [];
+    if ((daysFilter === "all" || daysFilter === "countdown") && countdowns.length > 0) {
+      blocks.push(`
+        <div class="days-group">
+          <div class="days-group-head"><span>倒计时</span><span>${countdowns.length} 件</span></div>
+          ${countdowns.map((x) => renderDayCardHtml(x.item, x.ev)).join("")}
+        </div>`);
+    }
+
+    if ((daysFilter === "all" || daysFilter === "anniversary") && annis.length > 0) {
+      blocks.push(`
+        <div class="days-group">
+          <div class="days-group-head"><span>纪念日</span><span>${annis.length} 件</span></div>
+          ${annis.map((x) => renderDayCardHtml(x.item, x.ev)).join("")}
+        </div>`);
+    }
+
+    if (daysFilter === "all" && archivedOrExpired.length > 0) {
+      blocks.push(`
+        <details class="days-archive-details">
+          <summary><span>已结束</span><span>${archivedOrExpired.length} 件 ▾</span></summary>
+          <div class="days-group">
+            ${archivedOrExpired.map((x) => renderDayCardHtml(x.item, x.ev)).join("")}
+          </div>
+        </details>`);
+    }
+
+    if (!blocks.length) {
+      blocks.push(`<div class="px-card days-empty-card"><p>当前筛选下还没有记录</p></div>`);
+    }
+
+    wrap.innerHTML = blocks.join("");
+  }
+
+  function hydrateDayIconPicker() {
+    document.querySelectorAll("#day-icon-picker .day-ico-btn").forEach((btn) => {
+      const lbl = btn.dataset.icoLabel || "";
+      btn.innerHTML = `${P.icon(btn.dataset.dayIcon, 22)}${lbl ? `<span>${esc(lbl)}</span>` : ""}`;
+    });
+  }
+
+  function setDayFormType(dayType) {
+    const val = dayType === "anniversary" ? "anniversary" : "countdown";
+    const inp = document.getElementById("day-type-input");
+    if (inp) inp.value = val;
+    document.querySelectorAll("#day-type-seg [data-day-type]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.dayType === val);
+    });
+    const seg = document.getElementById("day-type-seg");
+    if (seg) seg.classList.toggle("is-anni", val === "anniversary");
+    const dateLbl = document.getElementById("day-date-label");
+    if (dateLbl) dateLbl.textContent = val === "anniversary" ? "起始日期" : "目标日期";
+    populateDobYearMonth("day", val);
+    const titleInp = document.getElementById("day-title-input");
+    if (titleInp) {
+      titleInp.placeholder = val === "anniversary" ? "例如：开始准备考试、在一起" : "例如：看演唱会、去旅行";
+    }
+    const noteInp = document.getElementById("day-note-input");
+    if (noteInp) {
+      noteInp.placeholder = val === "anniversary" ? "写下这一天此刻的感受吧…" : "写下此刻的心情，或者期待的事…";
+    }
+  }
+
+  function setDayFormIcon(icon) {
+    const val = icon || "ticket";
+    const inp = document.getElementById("day-icon-input");
+    if (inp) inp.value = val;
+    document.querySelectorAll("#day-icon-picker .day-ico-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.dayIcon === val);
+    });
+  }
+
+  function setDayFormRepeat(rep) {
+    const val = rep || "none";
+    const inp = document.getElementById("day-repeat-input");
+    if (inp) inp.value = val;
+    document.querySelectorAll("#day-repeat-chips .chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.dayRepeat === val);
+    });
+  }
+
+  function setDayFormInc(inc) {
+    const val = inc ? "1" : "0";
+    const inp = document.getElementById("day-inc-input");
+    if (inp) inp.value = val;
+    document.querySelectorAll("#day-mode-chips .chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.dayInc === val);
+    });
+  }
+
+  function openDayModal(item = null, presetKind = "") {
+    const f = document.getElementById("form-day");
+    if (!f) return;
+    hydrateDayIconPicker();
+    const resolvedType = item
+      ? (isItemAnniversary(item) ? "anniversary" : "countdown")
+      : (presetKind === "anniversary" ? "anniversary" : "countdown");
+    document.getElementById("modal-day-title").textContent = item
+      ? (resolvedType === "anniversary" ? "编辑纪念日" : "编辑倒计时")
+      : "记一个日子";
+    f.id.value = item ? item.id : "";
+    f.title.value = item ? item.title || "" : "";
+
+    // 已创建的纪念日/倒计时锁定类型，编辑时不可互换
+    const seg = document.getElementById("day-type-seg");
+    const locked = document.getElementById("day-type-locked");
+    const lockedTag = document.getElementById("day-type-locked-tag");
+    const lockedLbl = document.getElementById("day-type-locked-lbl");
+    if (seg) seg.hidden = Boolean(item);
+    if (locked) locked.hidden = !item;
+    if (lockedTag) {
+      lockedTag.textContent = resolvedType === "anniversary" ? "MEMORY" : "DEADLINE";
+      lockedTag.classList.toggle("dd-en-is-anni", resolvedType === "anniversary");
+    }
+    if (lockedLbl) {
+      lockedLbl.textContent = resolvedType === "anniversary" ? "纪念日" : "倒计时";
+    }
+
+    setDayFormType(resolvedType);
+
+    const initDate = item ? (item.date || "") : (resolvedType === "anniversary" ? D.todayStr() : "");
+    setDobValue("day", initDate);
+
+    const defaultIcon = item ? item.icon : (resolvedType === "anniversary" ? "heart" : "ticket");
+    setDayFormIcon(defaultIcon);
+
+    // 感受栏仅在新建时填写；编辑时通过回看弹窗里的「写下的感受」按日期追加新感受
+    const noteField = document.getElementById("day-note-field");
+    if (noteField) noteField.hidden = Boolean(item);
+    const noteEl = document.getElementById("day-note-input");
+    if (noteEl) {
+      noteEl.value = "";
+      noteEl.classList.remove("is-warn");
+    }
+    const titleEl = document.getElementById("day-title-input");
+    if (titleEl) titleEl.classList.remove("is-warn");
+    const noteTip = document.getElementById("day-note-tip");
+    if (noteTip) noteTip.hidden = true;
+    document.getElementById("day-pinned-input").checked = item ? Boolean(item.pinned) : ensureDaysArray().length < 2;
+
+    const delBtn = document.getElementById("btn-day-delete");
+    if (delBtn) delBtn.hidden = !item;
+
+    openModal("modal-day");
+  }
+
+  let activeDayDetailId = "";
+
+  function renderDayDetailNotes(item) {
+    const listEl = document.getElementById("dd-notes-list");
+    const cntEl = document.getElementById("dd-notes-count");
+    if (!listEl) return;
+    const notes = getDayNotes(item);
+    if (cntEl) cntEl.textContent = notes.length > 0 ? `${notes.length} 条` : "";
+    if (!notes.length) {
+      listEl.innerHTML = `<div class="dd-note-item"><p style="color:var(--ink-muted);font-weight:600;">还没有写下感受，在下面记一句吧。</p></div>`;
+      return;
+    }
+    listEl.innerHTML = notes.map((n, idx) => {
+      const dateDot = String(n.date || "").replace(/-/g, ".");
+      const meta = n.dayLabel ? `${dateDot} · ${n.dayLabel}` : dateDot;
+      const canDel = notes.length > 1 || n.id !== "legacy";
+      return `
+        <div class="dd-note-item">
+          <div class="dd-note-item-top">
+            <span class="dd-note-item-meta">${esc(meta)}</span>
+            ${canDel ? `<button type="button" class="dd-note-del" data-dd-note-del="${idx}" aria-label="删除这条感受">×</button>` : ""}
+          </div>
+          <p>${esc(n.text)}</p>
+        </div>`;
+    }).join("");
+  }
+
+  function openDayDetailModal(item) {
+    if (!item) return;
+    activeDayDetailId = item.id;
+    const isAnni = isItemAnniversary(item);
+    const ev = DAYS_API.evaluate(item, D.todayStr());
+    const tag = document.getElementById("dd-en-tag");
+    if (tag) {
+      tag.textContent = isAnni ? "MEMORY" : "DEADLINE";
+      tag.classList.toggle("dd-en-is-anni", isAnni);
+    }
+    const subEl = document.getElementById("dd-sub");
+    if (subEl) {
+      const dateStr = String(item.date || "").replace(/-/g, ".");
+      subEl.textContent = `${isAnni ? "起始日期" : "目标日期"} · ${dateStr}`;
+    }
+    const ico = document.getElementById("dd-ico");
+    if (ico) ico.innerHTML = P.icon(item.icon || (isAnni ? "heart" : "ticket"), 22);
+    const titleEl = document.getElementById("dd-title");
+    if (titleEl) titleEl.textContent = item.title || "";
+    const flipWrap = document.getElementById("dd-flip-wrap");
+    if (flipWrap) {
+      flipWrap.innerHTML = ev.isToday
+        ? `<div class="day-flip-row"><span class="day-flip-tile is-today-tile">就在今天</span></div>`
+        : `<div class="day-flip-row"><span class="day-flip-affix">${esc(ev.prefix)}</span><span class="day-flip-tile ${isAnni ? "is-anni-tile" : ""}">${ev.num}</span><span class="day-flip-affix">${esc(ev.unit)}</span></div>`;
+    }
+    const newNoteInp = document.getElementById("dd-new-note");
+    if (newNoteInp) { newNoteInp.value = ""; newNoteInp.classList.remove("is-warn"); }
+    const tip = document.getElementById("dd-note-tip");
+    if (tip) tip.hidden = true;
+    renderDayDetailNotes(item);
+    openModal("modal-day-detail");
+  }
+
   function renderAll() {
     applyTheme();
     renderTopAndHome();
+    renderHomeDays();
     applyHomeLayout();
     renderWeatherUI();
     renderRadarList();
@@ -1642,7 +2304,9 @@
     renderAssets();
     renderDiary();
     renderSleepView();
+    renderDaysView();
     renderModules();
+    syncNewYearReplayEntry();
   }
 
   /* ==========================================================
@@ -2183,6 +2847,17 @@
     };
     document.getElementById("btn-show-cover").addEventListener("click", () => switchTab("home"));
     document.getElementById("action-view-cover").addEventListener("click", showCover);
+    document.addEventListener("optivibe-ny-unlock", syncNewYearReplayEntry);
+    document.getElementById("action-newyear-2027")?.addEventListener("click", () => {
+      if (!window.OptivibeNewYear?.isReplayUnlocked?.()) return;
+      window.OptivibeNewYear?.open(state, false, {
+        onOpen: () => stopBgm(true),
+        onClose: () => {
+          syncNewYearReplayEntry();
+          if (state.sound && state.bgm !== false && inDashboard) startBgm();
+        },
+      });
+    });
     const openEntryChoice = (pane = "pick") => {
       const ov = document.getElementById("entry-choice-overlay");
       const pickPane = document.getElementById("entry-pane-pick");
@@ -2224,13 +2899,28 @@
     });
     document.getElementById("btn-enter-app").addEventListener("click", () => {
       const cv = document.getElementById("cover-overlay");
-      playChime("enter");
       // 仅本机隐私记忆：已有存档直接回到自己的营地，不清空数据
       if (state.onboarded && state.startedAt) {
         inDashboard = true;
         renderAll();
-        setTimeout(() => startBgm(), 360);
+        let openedNY = false;
+        try {
+          openedNY = Boolean(window.OptivibeNewYear?.maybeAutoOpen(state, {
+            onOpen: () => stopBgm(true),
+            onClose: () => {
+              syncNewYearReplayEntry();
+              if (state.sound && state.bgm !== false && inDashboard) startBgm();
+            },
+          }));
+        } catch (err) {
+          console.error("NewYear open failed:", err);
+        }
+        if (!openedNY) {
+          playChime("enter");
+          setTimeout(() => startBgm(), 360);
+        }
       } else {
+        playChime("enter");
         openEntryChoice("pick");
       }
       cv.classList.add("leaving");
@@ -2360,7 +3050,19 @@
       playChime("enter");
       if (morphCancel) morphCancel();
       inDashboard = true;
-      setTimeout(() => startBgm(), 380);
+      let openedNY = false;
+      try {
+        openedNY = Boolean(window.OptivibeNewYear?.maybeAutoOpen(state, {
+          onOpen: () => stopBgm(true),
+          onClose: () => {
+            syncNewYearReplayEntry();
+            if (state.sound && state.bgm !== false && inDashboard) startBgm();
+          },
+        }));
+      } catch (err) {
+        console.error("NewYear open failed:", err);
+      }
+      if (!openedNY) setTimeout(() => startBgm(), 380);
     });
 
     // 关闭首页轻提示（如存在）
@@ -2469,29 +3171,50 @@
       document.getElementById("subpanel-board").hidden = s !== "board";
       document.getElementById("subpanel-list").hidden = s !== "list";
     };
-    const toggleSleep = () => {
+    const toggleSleep = (mode = "night") => {
       const ts = D.nowTimestamp();
       if (!state.sleepStartAt) {
         state.sleepStartAt = Date.now();
+        state.sleepMode = mode === "nap" ? "nap" : "night";
+        const qr = document.getElementById("sleep-quality-row");
+        if (qr) qr.hidden = true;
         saveState();
         renderAll();
         playChime("tile", "sleepStart");
-        showToast("晚安，已开始记录睡眠");
+        showToast(state.sleepMode === "nap" ? "安心午睡，醒来点我结束～" : "晚安，已开始记录睡眠");
       } else {
+        const isNap = state.sleepMode === "nap";
         const mins = Math.max(1, Math.round((Date.now() - state.sleepStartAt) / 60000));
         const durationText = fmtSleepDuration(mins);
         const wakeTime = ts.split(" ")[1].slice(0, 5);
         state.sleepLogs = state.sleepLogs || [];
-        state.sleepLogs.unshift({ startAt: state.sleepStartAt, endAt: Date.now(), mins, durationText, wakeTime, date: ts.split(" ")[0], quality: "" });
+        state.sleepLogs.unshift({
+          startAt: state.sleepStartAt,
+          endAt: Date.now(),
+          mins,
+          durationText,
+          wakeTime,
+          date: ts.split(" ")[0],
+          kind: isNap ? "nap" : "night",
+          quality: "",
+        });
+        state.sleepLogs.sort((a, b) => (b.endAt || 0) - (a.endAt || 0));
         state.sleepStartAt = null;
+        state.sleepMode = null;
         saveState();
         renderAll();
         const qr = document.getElementById("sleep-quality-row");
-        if (qr) qr.hidden = false;
+        if (qr) qr.hidden = isNap;
         playChime("tile", "sleepWake");
-        showToast(`早安！睡了 ${durationText}`);
+        if (isNap) {
+          showToast(mins <= 40 ? `午睡 ${durationText}，重启完成～` : `午睡了 ${durationText}，喝口水醒醒神`);
+        } else {
+          showToast(mins >= 450 ? `早安！睡了 ${durationText}，今天满格出发` : `早安！睡了 ${durationText}，今天别太累`);
+        }
       }
     };
+
+    document.getElementById("btn-sleep-nap")?.addEventListener("click", () => toggleSleep("nap"));
 
     document.getElementById("sleep-quality-row")?.addEventListener("click", (e) => {
       const b = e.target.closest("[data-sleep-q]");
@@ -2501,29 +3224,65 @@
       document.getElementById("sleep-quality-row").hidden = true;
       playChime("tap"); showToast(`已标记：${b.dataset.sleepQ}`);
     });
+    const applySleepManualKind = (kind) => {
+      const k = kind === "nap" ? "nap" : "night";
+      const inp = document.getElementById("sleep-manual-kind");
+      if (inp) inp.value = k;
+      document.querySelectorAll("#sleep-manual-kind-seg [data-smkind]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.smkind === k);
+      });
+      if (k === "nap") {
+        setSleepSelectVal("sleep-start-d", isoOffset(0));
+        setSleepSelectVal("sleep-start-h", "13");
+        setSleepSelectVal("sleep-start-m", "00");
+        setSleepSelectVal("sleep-end-d", isoOffset(0));
+        setSleepSelectVal("sleep-end-h", "13");
+        setSleepSelectVal("sleep-end-m", "30");
+      } else {
+        setSleepSelectVal("sleep-start-d", isoOffset(-1));
+        setSleepSelectVal("sleep-start-h", "23");
+        setSleepSelectVal("sleep-start-m", "30");
+        setSleepSelectVal("sleep-end-d", isoOffset(0));
+        setSleepSelectVal("sleep-end-h", "07");
+        setSleepSelectVal("sleep-end-m", "30");
+      }
+      updateSleepCalcBar();
+    };
+    document.getElementById("sleep-manual-kind-seg")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-smkind]");
+      if (b) { applySleepManualKind(b.dataset.smkind); playChime("tap"); }
+    });
     document.getElementById("btn-sleep-manual")?.addEventListener("click", () => {
+      populateSleepTimeSelects();
+      applySleepManualKind("night");
       openModal("modal-sleep-manual");
     });
-    document.getElementById("sleep-manual-chips")?.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-shrs]");
-      if (!b) return;
-      const inp = document.getElementById("sleep-manual-hours");
-      if (inp) inp.value = b.dataset.shrs;
-      document.querySelectorAll("#sleep-manual-chips .chip").forEach((c) => c.classList.toggle("active", c === b));
-      playChime("tap");
+    ["sleep-start-d", "sleep-start-h", "sleep-start-m", "sleep-end-d", "sleep-end-h", "sleep-end-m"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("change", updateSleepCalcBar);
     });
     document.getElementById("form-sleep-manual")?.addEventListener("submit", (e) => {
       e.preventDefault();
-      const hrs = Number(document.getElementById("sleep-manual-hours")?.value);
-      if (!(hrs > 0 && hrs <= 24)) return showToast("请输入 0.5 到 24 小时");
-      const mins = Math.round(hrs * 60);
-      const endAt = Date.now();
-      const startAt = endAt - mins * 60000;
-      const wD = new Date(endAt);
-      const wakeTime = `${String(wD.getHours()).padStart(2, "0")}:${String(wD.getMinutes()).padStart(2, "0")}`;
+      const r = calcSleepManualRange();
+      const kind = document.getElementById("sleep-manual-kind")?.value === "nap" ? "nap" : "night";
+      if (r.mins <= 0) return showToast("醒来时间要晚于入睡时间");
+      if (r.mins > 1440) return showToast("单次睡眠不能超过 24 小时");
       state.sleepLogs = state.sleepLogs || [];
-      state.sleepLogs.unshift({ startAt, endAt, mins, durationText: fmtSleepDuration(mins), wakeTime, date: D.todayStr(), quality: "补记" });
-      saveState(); closeModal("modal-sleep-manual"); renderAll(); playChime("save"); showToast(`已补记 ${fmtSleepDuration(mins)}`);
+      state.sleepLogs.push({
+        startAt: r.startAt,
+        endAt: r.endAt,
+        mins: r.mins,
+        durationText: fmtSleepDuration(r.mins),
+        wakeTime: r.wakeTime,
+        date: r.wakeDateStr,
+        kind,
+        quality: "补记",
+      });
+      state.sleepLogs.sort((a, b) => (b.endAt || 0) - (a.endAt || 0));
+      saveState();
+      closeModal("modal-sleep-manual");
+      renderAll();
+      playChime("save");
+      showToast(kind === "nap" ? `已补记午睡 ${fmtSleepDuration(r.mins)}` : `已补记 ${fmtSleepDuration(r.mins)}`);
     });
 
     document.getElementById("camp-avatar").addEventListener("click", () => { playChime("open"); openProfileModal(); });
@@ -2532,6 +3291,218 @@
     document.getElementById("tile-quests")?.addEventListener("click", () => { playChime("tile", "quests"); switchTab("quests", true); });
     document.getElementById("tile-sleep")?.addEventListener("click", () => { playChime("tile", state.sleepStartAt ? "sleepWake" : "sleepStart"); renderSleepView(); switchTab("sleep", true); });
     document.getElementById("btn-sleep-back")?.addEventListener("click", () => switchTab("home"));
+
+    // 日子（倒计时日 & 纪念日）
+    const openDaysView = () => { renderDaysView(); switchTab("days", true); playChime("nav", "quests"); };
+    document.getElementById("btn-days-back")?.addEventListener("click", () => switchTab("home"));
+    document.getElementById("btn-days-add")?.addEventListener("click", () => openDayModal(null));
+    document.getElementById("home-days-row")?.addEventListener("click", (e) => {
+      const card = e.target.closest("[data-home-day-id]");
+      if (card) {
+        const hit = ensureDaysArray().find((x) => x.id === card.dataset.homeDayId);
+        if (hit) return openDayDetailModal(hit);
+      }
+      if (e.target.closest("[data-home-day-list]")) return openDaysView();
+    });
+    document.getElementById("btn-dd-all")?.addEventListener("click", () => {
+      closeModal("modal-day-detail");
+      openDaysView();
+    });
+    document.getElementById("btn-dd-new")?.addEventListener("click", () => {
+      closeModal("modal-day-detail");
+      openDayModal(null);
+    });
+    document.getElementById("dd-new-note")?.addEventListener("input", (e) => {
+      e.target.classList.remove("is-warn");
+      const tip = document.getElementById("dd-note-tip");
+      if (tip) tip.hidden = true;
+    });
+    document.getElementById("form-dd-note")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const item = ensureDaysArray().find((x) => x.id === activeDayDetailId);
+      if (!item) return;
+      const inp = document.getElementById("dd-new-note");
+      const tip = document.getElementById("dd-note-tip");
+      const text = (inp?.value || "").trim();
+      if (!text) {
+        if (inp) { inp.classList.add("is-warn"); inp.focus(); }
+        if (tip) tip.hidden = false;
+        return showToast("留下一点什么吧");
+      }
+      const existingNotes = getDayNotes(item);
+      const ev = DAYS_API.evaluate(item, D.todayStr());
+      const entry = {
+        id: uid("dn"),
+        text,
+        date: D.todayStr(),
+        dayLabel: ev.headline || "",
+        at: D.nowTimestamp(),
+      };
+      item.notes = [entry, ...existingNotes];
+      item.note = text;
+      saveState();
+      if (inp) inp.value = "";
+      renderDayDetailNotes(item);
+      renderDaysView();
+      playChime("save");
+      showToast("已记下这一刻的感受");
+    });
+    document.getElementById("dd-notes-list")?.addEventListener("click", (e) => {
+      const del = e.target.closest("[data-dd-note-del]");
+      if (!del) return;
+      const idx = Number(del.dataset.ddNoteDel);
+      const item = ensureDaysArray().find((x) => x.id === activeDayDetailId);
+      if (!item) return;
+      askConfirm("删除这条感受？", "删除后无法恢复", "确认删除", () => {
+        const list = getDayNotes(item).slice();
+        list.splice(idx, 1);
+        item.notes = list;
+        item.note = list[0]?.text || "";
+        saveState();
+        renderDayDetailNotes(item);
+        renderDaysView();
+        playChime("delete");
+        showToast("已删除");
+      });
+    });
+    document.getElementById("btn-dd-edit")?.addEventListener("click", () => {
+      const item = ensureDaysArray().find((x) => x.id === activeDayDetailId);
+      closeModal("modal-day-detail");
+      if (item) openDayModal(item);
+    });
+    document.getElementById("btn-day-prev")?.addEventListener("click", () => scrollHomeDaysTo(homeDayIdx - 1));
+    document.getElementById("btn-day-next")?.addEventListener("click", () => scrollHomeDaysTo(homeDayIdx + 1));
+    document.getElementById("home-days-dots")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-day-dot]");
+      if (b) scrollHomeDaysTo(Number(b.dataset.dayDot));
+    });
+    document.getElementById("home-days-row")?.addEventListener("scroll", (e) => {
+      const track = e.target;
+      const dots = document.querySelectorAll("#home-days-dots button");
+      if (!dots.length || !track.clientWidth) return;
+      const idx = Math.round(track.scrollLeft / (track.clientWidth + 10));
+      homeDayIdx = idx;
+      dots.forEach((d, i) => d.classList.toggle("active", i === idx));
+    }, { passive: true });
+    document.getElementById("days-filter-chips")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-day-filter]");
+      if (!btn) return;
+      daysFilter = btn.dataset.dayFilter;
+      renderDaysView();
+    });
+    document.getElementById("days-search-input")?.addEventListener("input", (e) => {
+      daysSearch = e.target.value || "";
+      renderDaysView();
+    });
+    document.getElementById("days-list-wrap")?.addEventListener("click", (e) => {
+      if (e.target.closest("[data-days-empty-add]")) return openDayModal(null);
+      const card = e.target.closest("[data-day-edit]");
+      if (!card) return;
+      const item = ensureDaysArray().find((x) => x.id === card.dataset.dayEdit);
+      if (item) openDayDetailModal(item);
+    });
+    ["day-dob-year", "day-dob-month"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("change", () => {
+        updateDobDays("day");
+        syncClaySelect(document.getElementById("day-dob-day"));
+      });
+    });
+    document.getElementById("day-type-seg")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-day-type]");
+      if (!b) return;
+      const t = b.dataset.dayType;
+      const isNew = !document.querySelector("#form-day input[name='id']")?.value;
+      const prevDate = getDobValue("day");
+      setDayFormType(t);
+      if (isNew) {
+        setDayFormIcon(t === "anniversary" ? "heart" : "ticket");
+        setDobValue("day", t === "anniversary" ? D.todayStr() : "");
+      } else if (prevDate) {
+        setDobValue("day", prevDate);
+      }
+    });
+    document.getElementById("day-icon-picker")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-day-icon]");
+      if (b) setDayFormIcon(b.dataset.dayIcon);
+    });
+    document.getElementById("day-note-input")?.addEventListener("input", (e) => {
+      e.target.classList.remove("is-warn");
+      const tip = document.getElementById("day-note-tip");
+      if (tip) tip.hidden = true;
+    });
+    document.getElementById("day-title-input")?.addEventListener("input", (e) => {
+      e.target.classList.remove("is-warn");
+    });
+    document.getElementById("form-day")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const arr = ensureDaysArray();
+      const existing = f.id.value ? arr.find((x) => x.id === f.id.value) : null;
+      const title = f.title.value.trim();
+      const date = getDobValue("day");
+      const note = (f.note?.value || "").trim();
+      const dayType = existing
+        ? (isItemAnniversary(existing) ? "anniversary" : "countdown")
+        : (f.dayType.value === "anniversary" ? "anniversary" : "countdown");
+      if (!title) {
+        f.title.classList.add("is-warn");
+        f.title.focus();
+        return showToast("先给这个日子起个名字吧");
+      }
+      if (!date) return showToast(dayType === "anniversary" ? "选一个起始日期吧" : "选一个目标日期吧");
+      if (!existing && !note) {
+        const noteEl = document.getElementById("day-note-input");
+        const tip = document.getElementById("day-note-tip");
+        if (noteEl) { noteEl.classList.add("is-warn"); noteEl.focus(); }
+        if (tip) tip.hidden = false;
+        return showToast("留下一点什么吧");
+      }
+      const evNow = DAYS_API.evaluate({
+        date,
+        asAnniversary: dayType === "anniversary",
+        originType: dayType,
+        includeStart: dayType === "anniversary",
+      }, D.todayStr());
+      const notesArr = existing
+        ? getDayNotes(existing)
+        : [{ id: uid("dn"), text: note, date: D.todayStr(), dayLabel: evNow.headline || "", at: D.nowTimestamp() }];
+      const pl = {
+        id: existing ? existing.id : uid("day"),
+        title,
+        date,
+        endDate: "",
+        icon: f.icon.value || (dayType === "anniversary" ? "heart" : "ticket"),
+        note: notesArr[0]?.text || "",
+        notes: notesArr,
+        repeat: "none",
+        includeStart: dayType === "anniversary",
+        pinned: Boolean(f.pinned.checked),
+        remind: true,
+        archived: false,
+        asAnniversary: dayType === "anniversary",
+        originType: dayType,
+        createdAt: existing ? existing.createdAt : D.nowTimestamp(),
+      };
+      const idx = arr.findIndex((x) => x.id === pl.id);
+      if (idx >= 0) arr[idx] = pl; else arr.unshift(pl);
+      saveState();
+      closeModal("modal-day");
+      renderAll();
+      playChime("save");
+      showToast(idx >= 0 ? "日子已更新" : (dayType === "anniversary" ? "已记下纪念日" : "已记下倒计时"));
+    });
+    document.getElementById("btn-day-delete")?.addEventListener("click", () => {
+      const id = document.getElementById("form-day")?.id.value;
+      if (!id) return;
+      askConfirm("删除这个日子？", "删除后无法恢复", "确认删除", () => {
+        state.days = ensureDaysArray().filter((x) => x.id !== id);
+        saveState();
+        closeModal("modal-day");
+        renderAll();
+        playChime("delete");
+        showToast("已删除");
+      });
+    });
     let pendingConfirmFn = null;
     const askConfirm = (title, desc, okLabel, onOk) => {
       pendingConfirmFn = onOk;
@@ -2556,7 +3527,7 @@
       if (typeof fn === "function") fn();
     });
 
-    document.getElementById("btn-sleep-toggle")?.addEventListener("click", toggleSleep);
+    document.getElementById("btn-sleep-toggle")?.addEventListener("click", () => toggleSleep("night"));
     document.getElementById("sleep-log-list")?.addEventListener("click", (e) => {
       const del = e.target.closest("[data-sleep-del]");
       if (!del) return;
@@ -2572,6 +3543,7 @@
       const b = e.target.closest(".mood-btn");
       if (!b) return;
       state.mood = b.dataset.mood;
+      state.moodClicks = ((state.moodClicks || 0) + 1) % 100;
       saveState();
       renderTopAndHome();
       playChime("mood", state.mood);

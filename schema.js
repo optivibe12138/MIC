@@ -181,8 +181,402 @@ window.createDefaultState = function () {
     },
     assets: [],
     quests: [],
+    days: [],
     modules: [],
     snapshots: [],
     changelog: [],
   };
 };
+
+/* ==========================================================
+   日子（倒计时日 & 纪念日 · 纯公历天数 · 零外部依赖）
+   ========================================================== */
+window.LifeOSDays = (function () {
+  const MS_DAY = 86400000;
+  const COUNTDOWN_NODES = new Set([0, 1, 3, 7]);
+  const ANNI_NODES = new Set([100, 200, 365, 500, 1000, 1500, 2000, 3000, 5000]);
+
+  function parseLocal(dateStr) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+    const [y, m, d] = dateStr.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function todayLocal(todayStr) {
+    if (todayStr) {
+      const p = parseLocal(todayStr);
+      if (p) return p;
+    }
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+
+  function diffDays(a, b) {
+    return Math.round((b - a) / MS_DAY);
+  }
+
+  function daysInMonth(year, monthIdx) {
+    return new Date(year, monthIdx + 1, 0).getDate();
+  }
+
+  function nextOccurrence(baseDate, repeat, today) {
+    if (repeat === "yearly") {
+      const m = baseDate.getMonth();
+      const d = baseDate.getDate();
+      let y = today.getFullYear();
+      let cand = new Date(y, m, Math.min(d, daysInMonth(y, m)));
+      if (cand < today) {
+        y += 1;
+        cand = new Date(y, m, Math.min(d, daysInMonth(y, m)));
+      }
+      return cand;
+    }
+    if (repeat === "monthly") {
+      const d = baseDate.getDate();
+      let y = today.getFullYear();
+      let m = today.getMonth();
+      let cand = new Date(y, m, Math.min(d, daysInMonth(y, m)));
+      if (cand < today) {
+        m += 1;
+        if (m > 11) { m = 0; y += 1; }
+        cand = new Date(y, m, Math.min(d, daysInMonth(y, m)));
+      }
+      return cand;
+    }
+    return null;
+  }
+
+  function evaluate(item, todayStr) {
+    const today = todayLocal(todayStr);
+    const base = parseLocal(item && item.date);
+    if (!base) {
+      return {
+        kind: "anniversary",
+        isCountdown: false,
+        isExpired: false,
+        isToday: false,
+        prefix: "已",
+        num: 0,
+        unit: "天",
+        headline: "未设日期",
+        subline: "",
+        progress: null,
+        badge: "纪念",
+        milestone: null,
+        sortGroup: 2,
+        sortVal: 0,
+      };
+    }
+
+    const repeat = item.repeat || "none";
+    const explicitAnniBase = Boolean(item.asAnniversary || item.originType === "anniversary");
+    // 固定最直觉的天数规则：纪念日含当天（今天=第1天），倒计时不含当天（明天=还有1天）
+    const includeStart = explicitAnniBase;
+    const remind = true;
+    const end = item.endDate ? parseLocal(item.endDate) : null;
+
+    // 1. 双日期计划（同时有开始日和目标日）
+    if (end && end > base) {
+      const totalSpan = Math.max(1, diffDays(base, end));
+      const rawElapsed = diffDays(base, today);
+      const rawRemain = diffDays(today, end);
+      const elapsedDisplay = rawElapsed < 0 ? 0 : includeStart ? rawElapsed + 1 : rawElapsed;
+      const pct = Math.max(0, Math.min(100, Math.round((Math.max(0, rawElapsed) / totalSpan) * 100)));
+
+      if (rawElapsed < 0) {
+        // 还没开始
+        const startIn = Math.abs(rawElapsed);
+        const milestone = remind && COUNTDOWN_NODES.has(startIn)
+          ? { level: startIn <= 1 ? "urgent" : "soon", text: `${startIn}天后开始` }
+          : null;
+        return {
+          kind: "dual",
+          isCountdown: true,
+          isExpired: false,
+          isToday: false,
+          prefix: "还有",
+          num: startIn,
+          unit: "天开始",
+          headline: `还有 ${startIn} 天开始`,
+          subline: `${item.date} → ${item.endDate}`,
+          progress: 0,
+          badge: milestone ? milestone.text : "待开始",
+          milestone,
+          sortGroup: 0,
+          sortVal: startIn,
+        };
+      }
+
+      if (rawRemain > 0) {
+        let milestone = null;
+        if (remind) {
+          if (COUNTDOWN_NODES.has(rawRemain)) {
+            milestone = { level: rawRemain <= 1 ? "urgent" : "soon", text: `剩 ${rawRemain} 天` };
+          } else if (ANNI_NODES.has(elapsedDisplay)) {
+            milestone = { level: "milestone", text: `第 ${elapsedDisplay} 天` };
+          }
+        }
+        return {
+          kind: "dual",
+          isCountdown: true,
+          isExpired: false,
+          isToday: false,
+          prefix: "剩",
+          num: rawRemain,
+          unit: "天",
+          headline: `剩 ${rawRemain} 天`,
+          subline: `${includeStart ? `第 ${elapsedDisplay} 天` : `已 ${elapsedDisplay} 天`} · 进度 ${pct}%`,
+          progress: pct,
+          badge: milestone ? milestone.text : "进行中",
+          milestone,
+          sortGroup: 0,
+          sortVal: rawRemain,
+        };
+      }
+
+      if (rawRemain === 0) {
+        const milestone = remind ? { level: "today", text: "就在今天" } : null;
+        return {
+          kind: "dual",
+          isCountdown: true,
+          isExpired: false,
+          isToday: true,
+          prefix: "就在",
+          num: 0,
+          unit: "今天",
+          headline: "就在今天",
+          subline: `${includeStart ? `第 ${elapsedDisplay} 天` : `已满 ${elapsedDisplay} 天`} · 已达成`,
+          progress: 100,
+          badge: "就在今天",
+          milestone,
+          sortGroup: 0,
+          sortVal: 0,
+        };
+      }
+
+      // 目标日已过
+      const past = Math.abs(rawRemain);
+      return {
+        kind: "expired",
+        isCountdown: false,
+        isExpired: true,
+        isToday: false,
+        prefix: "已过",
+        num: past,
+        unit: "天",
+        headline: `已过去 ${past} 天`,
+        subline: `${item.date} → ${item.endDate}`,
+        progress: 100,
+        badge: "已结束",
+        milestone: null,
+        sortGroup: 3,
+        sortVal: past,
+      };
+    }
+
+    // 2. 单日期：优先尊重用户显式选择的类型（countdown / anniversary）
+    const delta = diffDays(today, base); // >0 未来；=0 今天；<0 过去
+    const explicitAnni = Boolean(item.asAnniversary || item.originType === "anniversary");
+    const explicitCountdown = item.originType === "countdown" && !item.asAnniversary;
+
+    // 2a. 未来：倒计时
+    if (delta > 0) {
+      const milestone = remind && COUNTDOWN_NODES.has(delta)
+        ? { level: delta <= 1 ? "urgent" : "soon", text: delta === 1 ? "就是明天" : `剩 ${delta} 天` }
+        : null;
+      return {
+        kind: explicitAnni ? "anniversary" : "countdown",
+        isCountdown: !explicitAnni,
+        isExpired: false,
+        isToday: false,
+        prefix: "还有",
+        num: delta,
+        unit: "天",
+        headline: `还有 ${delta} 天`,
+        subline: item.date,
+        progress: null,
+        badge: milestone ? milestone.text : explicitAnni ? "未到" : "倒数",
+        milestone,
+        sortGroup: explicitAnni ? 1 : 0,
+        sortVal: delta,
+      };
+    }
+
+    // 2b. 就是今天：倒计时显示「就在今天」，纪念日显示「第 1 天」
+    if (delta === 0) {
+      if (explicitAnni) {
+        return {
+          kind: "anniversary",
+          isCountdown: false,
+          isExpired: false,
+          isToday: false,
+          prefix: "第",
+          num: 1,
+          unit: "天",
+          headline: "第 1 天",
+          subline: `${item.date} · 第一天`,
+          progress: null,
+          badge: "纪念",
+          milestone: null,
+          sortGroup: 1,
+          sortVal: -1,
+        };
+      }
+      const milestone = remind ? { level: "today", text: "就在今天" } : null;
+      return {
+        kind: "countdown",
+        isCountdown: true,
+        isExpired: false,
+        isToday: true,
+        prefix: "就在",
+        num: 0,
+        unit: "今天",
+        headline: "就在今天",
+        subline: item.date,
+        progress: null,
+        badge: "就在今天",
+        milestone,
+        sortGroup: 0,
+        sortVal: 0,
+      };
+    }
+
+    // 2c. 过去 + 周期重复（如生日、周年、每月固定日）
+    const pastRaw = Math.abs(delta);
+    const pastDisplay = pastRaw + 1;
+
+    if (repeat === "yearly" || repeat === "monthly") {
+      const nextDate = nextOccurrence(base, repeat, today);
+      const nextIn = nextDate ? diffDays(today, nextDate) : 0;
+      const isAnniDay = nextIn === 0;
+      const years = today.getFullYear() - base.getFullYear();
+
+      let milestone = null;
+      if (remind) {
+        if (isAnniDay) {
+          milestone = {
+            level: "today",
+            text: repeat === "yearly" && years > 0 ? `${years} 周年` : "就在今天",
+          };
+        } else if (COUNTDOWN_NODES.has(nextIn)) {
+          milestone = { level: nextIn <= 1 ? "urgent" : "soon", text: `差 ${nextIn} 天` };
+        } else if (ANNI_NODES.has(pastDisplay)) {
+          milestone = { level: "milestone", text: `${pastDisplay} 天` };
+        }
+      }
+
+      const sub = isAnniDay
+        ? repeat === "yearly" && years > 0
+          ? `满 ${years} 周年`
+          : "就在今天"
+        : `距下次 ${nextIn} 天`;
+
+      return {
+        kind: "anniversary",
+        isCountdown: false,
+        isExpired: false,
+        isToday: isAnniDay,
+        prefix: "第",
+        num: pastDisplay,
+        unit: "天",
+        headline: `第 ${pastDisplay} 天`,
+        subline: `${item.date} · ${sub}`,
+        nextDays: nextIn,
+        progress: null,
+        badge: milestone ? milestone.text : repeat === "yearly" ? "每年" : "每月",
+        milestone,
+        sortGroup: 1,
+        sortVal: nextIn,
+      };
+    }
+
+    // 2d. 过去 + 不重复：一次性倒计时已过期 vs 纪念日
+    if (explicitCountdown) {
+      return {
+        kind: "expired",
+        isCountdown: false,
+        isExpired: true,
+        isToday: false,
+        prefix: "已过",
+        num: pastRaw,
+        unit: "天",
+        headline: `已过去 ${pastRaw} 天`,
+        subline: item.date,
+        progress: null,
+        badge: "已结束",
+        milestone: null,
+        sortGroup: 3,
+        sortVal: pastRaw,
+      };
+    }
+
+    let milestone = null;
+    if (remind) {
+      if (ANNI_NODES.has(pastDisplay)) {
+        milestone = { level: "milestone", text: `${pastDisplay} 天` };
+      } else if (
+        today.getMonth() === base.getMonth() &&
+        today.getDate() === base.getDate() &&
+        today.getFullYear() > base.getFullYear()
+      ) {
+        milestone = { level: "today", text: `${today.getFullYear() - base.getFullYear()} 周年` };
+      }
+    }
+
+    return {
+      kind: "anniversary",
+      isCountdown: false,
+      isExpired: false,
+      isToday: Boolean(milestone && milestone.level === "today"),
+      prefix: "第",
+      num: pastDisplay,
+      unit: "天",
+      headline: `第 ${pastDisplay} 天`,
+      subline: item.date,
+      progress: null,
+      badge: milestone ? milestone.text : "纪念",
+      milestone,
+      sortGroup: 1,
+      sortVal: -pastDisplay,
+    };
+  }
+
+  function toIcs(item) {
+    const targetStr = item.endDate || item.date;
+    const d = parseLocal(targetStr);
+    if (!d) return "";
+    const ymd = (dt) => `${dt.getFullYear()}${pad2(dt.getMonth() + 1)}${pad2(dt.getDate())}`;
+    const dtStart = ymd(d);
+    const nextDay = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+    const dtEnd = ymd(nextDay);
+    const safeTitle = String(item.title || "重要日子").replace(/[\r\n,;]/g, " ");
+    const rrule = item.repeat === "yearly" ? "RRULE:FREQ=YEARLY\r\n" : item.repeat === "monthly" ? "RRULE:FREQ=MONTHLY\r\n" : "";
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+    return [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//OPTIVIBE//Days//CN",
+      "BEGIN:VEVENT",
+      `UID:${item.id || Date.now()}@optivibe.local`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${dtStart}`,
+      `DTEND;VALUE=DATE:${dtEnd}`,
+      `SUMMARY:${safeTitle}`,
+      rrule.trim(),
+      "BEGIN:VALARM",
+      "TRIGGER:-PT15H",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${safeTitle}（明天）`,
+      "END:VALARM",
+      "BEGIN:VALARM",
+      "TRIGGER:PT9H",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${safeTitle}（就是今天）`,
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].filter(Boolean).join("\r\n");
+  }
+
+  return { evaluate, toIcs };
+})();
